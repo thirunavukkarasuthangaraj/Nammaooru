@@ -427,6 +427,37 @@ public class MarketplaceService {
         return saved;
     }
 
+    /** Owner replaces or removes the single photo on their own marketplace post. */
+    @Transactional
+    public MarketplacePost userUpdateImage(Long id, boolean removeExisting, MultipartFile newImage, String username) throws IOException {
+        MarketplacePost post = marketplacePostRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!post.getSellerUserId().equals(user.getId())) {
+            throw new RuntimeException("You can only edit your own posts");
+        }
+
+        if (post.getStatus() == PostStatus.DELETED || post.getStatus() == PostStatus.REJECTED) {
+            throw new RuntimeException("Deleted or rejected posts cannot be edited");
+        }
+
+        if (newImage != null && !newImage.isEmpty()) {
+            post.setImageUrl(fileUploadService.uploadFile(newImage, "marketplace"));
+        } else if (removeExisting) {
+            post.setImageUrl(null);
+        }
+
+        post.setStatus(postModerationPolicy.editKeepsApproval("marketplace")
+                ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);
+
+        MarketplacePost saved = marketplacePostRepository.save(post);
+        log.info("Marketplace post image user-updated: id={}, userId={}", id, user.getId());
+        return saved;
+    }
+
     @Transactional
     public MarketplacePost userEditPost(Long id, Map<String, Object> updates, String username) {
         MarketplacePost post = marketplacePostRepository.findById(id)

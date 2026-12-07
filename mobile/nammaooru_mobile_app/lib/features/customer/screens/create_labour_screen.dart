@@ -32,6 +32,10 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _experienceController = TextEditingController();
+  final _customCategoryController = TextEditingController();
+  final _ratePerDayController = TextEditingController();
+  final _ratePerHourController = TextEditingController();
+  final _rateController = TextEditingController();
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
   final LabourService _labourService = LabourService();
@@ -70,7 +74,8 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
     'CAR_REPAIR': 'Car Repair',
     'TYRE_PUNCTURE': 'Tyre Puncture',
     'GENERAL_LABOUR': 'General Labour',
-    'OTHER': 'Other',
+    'SWEET_MASTER': 'Sweet Master',
+    'OTHER': 'Other (type your skill)',
   };
 
   static const Map<String, String> _categoryTamil = {
@@ -96,7 +101,8 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
     'CAR_REPAIR': 'கார் ரிப்பேர்',
     'TYRE_PUNCTURE': 'டயர் பஞ்சர்',
     'GENERAL_LABOUR': 'கூலி',
-    'OTHER': 'மற்றவை',
+    'SWEET_MASTER': 'ஸ்வீட் மாஸ்டர்',
+    'OTHER': 'மற்றவை (உங்கள் தொழிலை எழுதுங்கள்)',
   };
 
   @override
@@ -124,6 +130,10 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
     _nameController.dispose();
     _phoneController.dispose();
     _experienceController.dispose();
+    _customCategoryController.dispose();
+    _ratePerDayController.dispose();
+    _ratePerHourController.dispose();
+    _rateController.dispose();
     _locationController.dispose();
     _descriptionController.dispose();
     super.dispose();
@@ -317,6 +327,10 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
         name: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
         category: _selectedCategory,
+        customCategory: _selectedCategory == 'OTHER' ? _customCategoryController.text.trim() : null,
+        ratePerDay: double.tryParse(_ratePerDayController.text.trim()),
+        ratePerHour: double.tryParse(_ratePerHourController.text.trim()),
+        rateInfo: _rateController.text.trim(),
         experience: _experienceController.text.trim(),
         location: _locationController.text.trim(),
         description: _descriptionController.text.trim(),
@@ -739,6 +753,81 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
                 ),
                 const SizedBox(height: 12),
 
+                // Free-text trade for anything the list above doesn't cover
+                if (_selectedCategory == 'OTHER') ...[
+                  _buildLabel(langProvider.getText('Your skill / trade *', 'உங்கள் தொழில் *')),
+                  const SizedBox(height: 6),
+                  TextFormField(
+                    controller: _customCategoryController,
+                    maxLength: 100,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: _inputDecoration(
+                      langProvider.getText('e.g., Borewell operator, Sweet master',
+                          'எ.கா., போர்வெல் ஆபரேட்டர், ஸ்வீட் மாஸ்டர்'),
+                    ).copyWith(suffixIcon: VoiceInputButton(controller: _customCategoryController)),
+                    validator: (value) {
+                      if (_selectedCategory == 'OTHER' && (value == null || value.trim().length < 2)) {
+                        return langProvider.getText('Please type your skill', 'உங்கள் தொழிலை எழுதுங்கள்');
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                // Rate / cost — per day, per hour, or both
+                _buildLabel(langProvider.getText('Charges (per day / per hour)', 'கூலி (நாள் / மணி)')),
+                const SizedBox(height: 6),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _ratePerDayController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        decoration: _inputDecoration(langProvider.getText('Per day', 'ஒரு நாளுக்கு')).copyWith(
+                          prefixText: '₹ ',
+                          suffixText: langProvider.getText('/day', '/நாள்'),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final d = double.tryParse(v.trim());
+                          return (d == null || d <= 0) ? langProvider.getText('Enter a valid amount', 'சரியான தொகை') : null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _ratePerHourController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        decoration: _inputDecoration(langProvider.getText('Per hour', 'ஒரு மணிக்கு')).copyWith(
+                          prefixText: '₹ ',
+                          suffixText: langProvider.getText('/hr', '/மணி'),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return null;
+                          final d = double.tryParse(v.trim());
+                          return (d == null || d <= 0) ? langProvider.getText('Enter a valid amount', 'சரியான தொகை') : null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _rateController,
+                  maxLength: 100,
+                  keyboardType: TextInputType.text,
+                  decoration: _inputDecoration(
+                    langProvider.getText('Other (e.g., Negotiable, ₹2000 per job, food included)',
+                        'மற்றவை (எ.கா., பேசி முடிவு, வேலைக்கு ₹2000)'),
+                  ).copyWith(prefixIcon: const Icon(Icons.notes, size: 18)),
+                ),
+                const SizedBox(height: 12),
+
                 // Phone (auto-filled, read-only)
                 _buildLabel(
                     langProvider.getText('Phone Number *', 'தொலைபேசி எண் *')),
@@ -780,14 +869,27 @@ class _CreateLabourScreenState extends State<CreateLabourScreen> {
                 // Experience
                 _buildLabel(langProvider.getText('Experience', 'அனுபவம்')),
                 const SizedBox(height: 6),
+                // Number only — the app adds "years" wherever it is shown, so
+                // "27", "27 years" and "27 yrs" can't drift apart between posts.
                 TextFormField(
                   controller: _experienceController,
-                  maxLength: 100,
-                  keyboardType: TextInputType.text,
+                  maxLength: 2,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: _inputDecoration(
-                    langProvider.getText('e.g., 5 years, 10+ years',
-                        'எ.கா., 5 வருடங்கள், 10+ வருடங்கள்'),
+                    langProvider.getText('e.g., 5', 'எ.கா., 5'),
+                  ).copyWith(
+                    suffixText: langProvider.getText('years', 'ஆண்டுகள்'),
+                    counterText: '',
                   ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) return null;
+                    final n = int.tryParse(v.trim());
+                    if (n == null || n > 70) {
+                      return langProvider.getText('Enter years as a number (0-70)', 'ஆண்டுகளை எண்ணாக உள்ளிடவும் (0-70)');
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 12),
 

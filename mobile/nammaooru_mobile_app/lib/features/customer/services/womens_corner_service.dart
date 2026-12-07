@@ -3,6 +3,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/storage/secure_storage.dart';
+import 'post_image_update_api.dart';
 
 class WomensCornerService {
   final ApiService _apiService = ApiService();
@@ -297,6 +298,11 @@ class WomensCornerService {
         'message': 'An unexpected error occurred: $e',
       };
     }
+  }
+
+  /// Re-order, remove or add photos on my post. First entry of keepImageUrls is the cover.
+  Future<Map<String, dynamic>> updateImages(int postId, {required List<String> keepImageUrls, required List<String> newImagePaths}) {
+    return PostImageUpdateApi.updateImages('/womens-corner/posts/$postId/images', keepImageUrls: keepImageUrls, newImagePaths: newImagePaths, tag: 'WOMENS_CORNER');
   }
 
   /// Edit a post

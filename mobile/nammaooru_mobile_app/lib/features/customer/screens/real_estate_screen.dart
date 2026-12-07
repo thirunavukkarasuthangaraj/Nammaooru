@@ -12,8 +12,11 @@ import '../../../core/theme/village_theme.dart';
 import '../../../core/utils/image_url_helper.dart';
 import '../../../core/utils/image_compressor.dart';
 import '../../../core/utils/form_validators.dart';
+import '../../../core/services/contact_view_service.dart';
 import '../services/real_estate_service.dart';
 import '../widgets/voice_input_button.dart';
+import '../widgets/post_images_editor.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import '../widgets/post_payment_handler.dart';
 import '../../../shared/widgets/post_filter_bar.dart';
 import '../../../core/services/location_service.dart';
@@ -1053,8 +1056,9 @@ class _RealEstateScreenState extends State<RealEstateScreen>
         TextEditingController(text: post['description'] ?? '');
     final priceController = TextEditingController(
         text: (post['price']?.toString() ?? '').replaceAll(RegExp(r'.0$'), ''));
-    final phoneController =
-        TextEditingController(text: post['ownerPhone'] ?? '');
+    // My-posts cards hold the locally mapped shape (phone), not the raw API one (ownerPhone).
+    final originalPhone = (post['phone'] ?? post['ownerPhone'] ?? '').toString();
+    final phoneController = TextEditingController(text: originalPhone);
     final locationController =
         TextEditingController(text: post['location'] ?? '');
     final areaController =
@@ -1064,7 +1068,7 @@ class _RealEstateScreenState extends State<RealEstateScreen>
     final bathroomsController =
         TextEditingController(text: post['bathrooms']?.toString() ?? '');
     bool isSaving = false;
-    bool imageDeleted = false;
+    final imagesCtrl = PostImagesController.fromPost(post);
 
     showModalBottomSheet(
       context: context,
@@ -1103,56 +1107,11 @@ class _RealEstateScreenState extends State<RealEstateScreen>
                         suffixIcon:
                             VoiceInputButton(controller: titleController))),
                 const SizedBox(height: 12),
-                if (post['imageUrl'] != null &&
-                    post['imageUrl'].toString().isNotEmpty) ...[
-                  const Text('Current Image',
-                      style: TextStyle(fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          post['imageUrl'].toString(),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            height: 80,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image,
-                                color: Colors.grey),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setSheetState(() => imageDeleted = true),
-                          child: Container(
-                            decoration: const BoxDecoration(
-                                color: Colors.red, shape: BoxShape.circle),
-                            padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close,
-                                color: Colors.white, size: 16),
-                          ),
-                        ),
-                      ),
-                      if (imageDeleted)
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(8)),
-                          child: const Center(
-                              child: Text('Image will be removed',
-                                  style: TextStyle(color: Colors.white))),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                PostImagesEditor(
+                    controller: imagesCtrl,
+                    maxImages: 5,
+                    accentColor: Colors.indigo),
+                const SizedBox(height: 12),
                 TextField(
                     controller: descController,
                     decoration: InputDecoration(
@@ -1175,13 +1134,11 @@ class _RealEstateScreenState extends State<RealEstateScreen>
                         labelText: 'Phone', border: OutlineInputBorder()),
                     keyboardType: TextInputType.phone),
                 const SizedBox(height: 12),
-                TextField(
+                LocationAutocompleteField(
                     controller: locationController,
-                    decoration: InputDecoration(
-                        labelText: 'Location',
-                        border: const OutlineInputBorder(),
-                        suffixIcon:
-                            VoiceInputButton(controller: locationController))),
+                    labelText: 'Location',
+                    accentColor: Colors.indigo,
+                    suffixIcon: VoiceInputButton(controller: locationController)),
                 const SizedBox(height: 12),
                 TextField(
                     controller: areaController,
@@ -1218,8 +1175,7 @@ class _RealEstateScreenState extends State<RealEstateScreen>
                             if (priceController.text !=
                                 (post['price']?.toString() ?? ''))
                               updates['price'] = priceController.text;
-                            if (phoneController.text !=
-                                (post['ownerPhone'] ?? ''))
+                            if (phoneController.text != originalPhone)
                               updates['phone'] = phoneController.text;
                             if (locationController.text !=
                                 (post['location'] ?? ''))
@@ -1239,13 +1195,25 @@ class _RealEstateScreenState extends State<RealEstateScreen>
                               updates['bathrooms'] =
                                   int.tryParse(bathroomsController.text);
                             }
-                            if (imageDeleted) updates['imageUrl'] = '';
-                            if (updates.isEmpty) {
+                            final imagesChanged = imagesCtrl.hasChanges;
+                            if (updates.isEmpty && !imagesChanged) {
                               Navigator.pop(ctx);
                               return;
                             }
-                            final result = await _realEstateService.editPost(
-                                post['id'], updates);
+                            var result = <String, dynamic>{
+                              'success': true,
+                              'message': 'Post updated successfully'
+                            };
+                            if (updates.isNotEmpty) {
+                              result = await _realEstateService.editPost(
+                                  post['id'], updates);
+                            }
+                            if (result['success'] == true && imagesChanged) {
+                              result = await _realEstateService.updateImages(
+                                  post['id'],
+                                  keepImageUrls: imagesCtrl.keepImageUrls,
+                                  newImagePaths: imagesCtrl.newImagePaths);
+                            }
                             if (mounted) {
                               Navigator.pop(ctx);
                               ScaffoldMessenger.of(context).showSnackBar(
@@ -1771,6 +1739,11 @@ class _PropertyDetailsSheetState extends State<PropertyDetailsSheet> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'REAL_ESTATE',
+      postId: listing['id'] ?? 0,
+      postTitle: (listing['title'] ?? listing['name'] ?? '').toString(),
+    );
   }
 
   @override
@@ -2110,6 +2083,7 @@ class _PropertyDetailsSheetState extends State<PropertyDetailsSheet> {
                               }
                               final cleanPhone =
                                   phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                              ContactViewService.log(postType: 'REAL_ESTATE', postId: listing['id'] ?? 0, postTitle: (listing['title'] ?? '').toString(), sellerPhone: phone);
                               final uri = Uri.parse('tel:$cleanPhone');
                               launchUrl(uri,
                                       mode: LaunchMode.externalApplication)
@@ -2542,16 +2516,13 @@ class _PostPropertySheetState extends State<_PostPropertySheet> {
                     ],
 
                     // Location
-                    TextFormField(
+                    LocationAutocompleteField(
                       controller: _locationController,
-                      decoration: InputDecoration(
-                        labelText: 'Location *',
-                        hintText: 'e.g., Thiruvannamalai',
-                        prefixIcon: const Icon(Icons.location_on),
-                        border: const OutlineInputBorder(),
-                        suffixIcon:
-                            VoiceInputButton(controller: _locationController),
-                      ),
+                      labelText: 'Location *',
+                      hintText: 'e.g., Thiruvannamalai',
+                      accentColor: Colors.indigo,
+                      suffixIcon:
+                          VoiceInputButton(controller: _locationController),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
                           return 'Location is required';

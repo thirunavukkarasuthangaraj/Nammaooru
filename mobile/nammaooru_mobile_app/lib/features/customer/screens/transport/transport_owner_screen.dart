@@ -287,7 +287,7 @@ class _TransportOwnerScreenState extends State<TransportOwnerScreen> with Single
   // ---------------- VEHICLES ----------------
   Widget _vehiclesTab() => Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(heroTag: 'addV', backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editVehicle(null), icon: const Icon(Icons.add), label: Text(_t('Add vehicle', 'வாகனம் சேர்'))),
+        floatingActionButton: FloatingActionButton.extended(heroTag: 'addV', shape: const StadiumBorder(), backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editVehicle(null), icon: const Icon(Icons.add), label: Text(_t('Add vehicle', 'வாகனம் சேர்'))),
         body: _vehicles.isEmpty
             ? Center(child: Text(_t('No vehicles yet', 'வாகனங்கள் இல்லை'), style: const TextStyle(color: Colors.grey)))
             : ListView(
@@ -366,7 +366,7 @@ class _TransportOwnerScreenState extends State<TransportOwnerScreen> with Single
   // ---------------- DRIVERS ----------------
   Widget _driversTab() => Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(heroTag: 'addD', backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editDriver(null), icon: const Icon(Icons.person_add_alt), label: Text(_t('Add driver', 'ஓட்டுநர் சேர்'))),
+        floatingActionButton: FloatingActionButton.extended(heroTag: 'addD', shape: const StadiumBorder(), backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editDriver(null), icon: const Icon(Icons.person_add_alt), label: Text(_t('Add driver', 'ஓட்டுநர் சேர்'))),
         body: Column(children: [
           Container(
             margin: const EdgeInsets.fromLTRB(12, 12, 12, 0), padding: const EdgeInsets.all(12),
@@ -420,7 +420,7 @@ class _TransportOwnerScreenState extends State<TransportOwnerScreen> with Single
   // ---------------- ROUTES ----------------
   Widget _routesTab() => Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(heroTag: 'addR', backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editRoute(null), icon: const Icon(Icons.add_road), label: Text(_t('Add route', 'வழி சேர்'))),
+        floatingActionButton: FloatingActionButton.extended(heroTag: 'addR', shape: const StadiumBorder(), backgroundColor: _accent, foregroundColor: Colors.white, onPressed: () => _editRoute(null), icon: const Icon(Icons.add_road), label: Text(_t('Add route', 'வழி சேர்'))),
         body: _routes.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_t('Routes are optional. Add one with stops so passengers can pick their stop and see arrival time.', 'வழிகள் விருப்பத்திற்குரியவை. நிறுத்தங்களுடன் சேர்த்தால் பயணிகள் வருகை நேரத்தை பார்க்கலாம்.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.grey))))
             : ListView(

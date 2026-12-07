@@ -13,6 +13,7 @@ import '../../../core/localization/language_provider.dart';
 import '../services/parcel_service.dart';
 import '../widgets/post_payment_handler.dart';
 import '../widgets/voice_input_button.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import '../../../core/utils/image_compressor.dart';
 import '../../../core/utils/form_validators.dart';
 import '../../../services/post_config_service.dart';
@@ -713,15 +714,12 @@ class _CreateParcelScreenState extends State<CreateParcelScreen> {
                 _buildLabel(langProvider.getText('From Location *',
                     '\u0b8e\u0b99\u0bcd\u0b95\u0bbf\u0bb0\u0bc1\u0ba8\u0bcd\u0ba4\u0bc1 *')),
                 const SizedBox(height: 6),
-                TextFormField(
+                LocationAutocompleteField(
                   controller: _fromLocationController,
-                  maxLength: 200,
-                  keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.next,
-                  decoration: _inputDecoration(
-                    langProvider.getText('e.g., Chennai',
-                        '\u0b8e.\u0b95\u0bbe., \u0b9a\u0bc6\u0ba9\u0bcd\u0ba9\u0bc8'),
-                  ),
+                  hintText: langProvider.getText('e.g., Chennai',
+                      '\u0b8e.\u0b95\u0bbe., \u0b9a\u0bc6\u0ba9\u0bcd\u0ba9\u0bc8'),
+                  accentColor: _parcelOrange,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return langProvider.getText('From location is required',
@@ -740,15 +738,12 @@ class _CreateParcelScreenState extends State<CreateParcelScreen> {
                 _buildLabel(langProvider.getText(
                     'To Location *', '\u0b8e\u0b99\u0bcd\u0b95\u0bc1 *')),
                 const SizedBox(height: 6),
-                TextFormField(
+                LocationAutocompleteField(
                   controller: _toLocationController,
-                  maxLength: 200,
-                  keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.next,
-                  decoration: _inputDecoration(
-                    langProvider.getText('e.g., Tirupattur',
-                        '\u0b8e.\u0b95\u0bbe., \u0ba4\u0bbf\u0bb0\u0bc1\u0baa\u0bcd\u0baa\u0ba4\u0bcd\u0ba4\u0bc2\u0bb0\u0bcd'),
-                  ),
+                  hintText: langProvider.getText('e.g., Tirupattur',
+                      '\u0b8e.\u0b95\u0bbe., \u0ba4\u0bbf\u0bb0\u0bc1\u0baa\u0bcd\u0baa\u0ba4\u0bcd\u0ba4\u0bc2\u0bb0\u0bcd'),
+                  accentColor: _parcelOrange,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return langProvider.getText('To location is required',
@@ -795,14 +790,13 @@ class _CreateParcelScreenState extends State<CreateParcelScreen> {
                 _buildLabel(langProvider.getText('Address / Location *',
                     '\u0bae\u0bc1\u0b95\u0bb5\u0bb0\u0bbf / \u0b87\u0b9f\u0bae\u0bcd *')),
                 const SizedBox(height: 6),
-                TextFormField(
+                LocationAutocompleteField(
                   controller: _addressController,
-                  decoration:
-                      _inputDecoration('e.g., Your Village, District').copyWith(
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.my_location, color: _parcelOrange),
-                      onPressed: _getLocation,
-                    ),
+                  hintText: 'e.g., Your Village, District',
+                  accentColor: _parcelOrange,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.my_location, color: _parcelOrange),
+                    onPressed: _getLocation,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {

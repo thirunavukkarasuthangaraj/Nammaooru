@@ -19,6 +19,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -89,18 +90,41 @@ public class ContactViewController {
 
     /**
      * GET /api/contact-views/my-post/{postType}/{postId}
-     * Post owner: see who viewed their number on a specific post.
+     * Post owner: the people who viewed / called about one of their own posts.
+     * Returns nobody for a post the caller does not own.
      */
     @GetMapping("/my-post/{postType}/{postId}")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<List<ContactView>>> getMyPostViews(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMyPostViews(
             @PathVariable String postType,
             @PathVariable Long postId) {
         try {
-            List<ContactView> result = contactViewService.getByPost(postType, postId);
-            return ResponseUtil.success(result, "Views fetched");
+            Long userId = getCurrentUserId();
+            if (userId == null) {
+                return ResponseUtil.error("Could not identify current user");
+            }
+            return ResponseUtil.success(contactViewService.getOwnerPostViewers(userId, postType, postId), "Views fetched");
         } catch (Exception e) {
             log.error("Error fetching views for post", e);
+            return ResponseUtil.error(e.getMessage());
+        }
+    }
+
+    /**
+     * GET /api/contact-views/my-posts/summary
+     * Post owner: viewer and caller counts for every post of theirs that has been viewed.
+     */
+    @GetMapping("/my-posts/summary")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getMyPostsSummary() {
+        try {
+            Long userId = getCurrentUserId();
+            if (userId == null) {
+                return ResponseUtil.error("Could not identify current user");
+            }
+            return ResponseUtil.success(contactViewService.getOwnerSummary(userId), "Summary fetched");
+        } catch (Exception e) {
+            log.error("Error fetching post view summary", e);
             return ResponseUtil.error(e.getMessage());
         }
     }

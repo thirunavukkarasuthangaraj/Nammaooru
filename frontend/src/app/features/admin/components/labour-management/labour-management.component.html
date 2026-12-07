@@ -78,7 +78,10 @@
       <ng-container matColumnDef="category">
         <th mat-header-cell *matHeaderCellDef>Category</th>
         <td mat-cell *matCellDef="let post">
-          <span class="category-chip">{{ getCategoryLabel(post.category) }}</span>
+          <span class="category-chip">{{ post.category === 'OTHER' && post.customCategory ? post.customCategory : getCategoryLabel(post.category) }}</span>
+          <span class="category-chip" *ngIf="post.ratePerDay">₹{{ post.ratePerDay }}/day</span>
+          <span class="category-chip" *ngIf="post.ratePerHour">₹{{ post.ratePerHour }}/hr</span>
+          <span class="category-chip" *ngIf="post.rateInfo">{{ post.rateInfo }}</span>
         </td>
       </ng-container>
 

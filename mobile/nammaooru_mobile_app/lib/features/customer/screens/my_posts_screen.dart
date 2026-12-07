@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/env_config.dart';
 import '../../../core/constants/colors.dart';
+import '../widgets/post_viewers_sheet.dart';
 
 class MyPostsScreen extends StatefulWidget {
   final String? initialModule;
@@ -17,6 +18,18 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
   List<_PostItem> _allPosts = [];
   List<_ModuleConfig> _activeModules = [];
   String _selectedModule = 'All';
+
+  /// "TYPE:postId" -> how many people viewed / called about that post.
+  Map<String, _ViewStats> _viewStats = {};
+
+  /// My-stats feature key -> the post type code view logging uses.
+  static const _viewTypeByFeature = <String, String>{
+    'FARM_PRODUCTS': 'FARMER',
+    'LABOURS': 'LABOUR',
+    'TRAVELS': 'TRAVEL',
+    'PARCEL_SERVICE': 'PARCEL',
+    'LOCAL_SHOPS': 'LOCAL_SHOP',
+  };
 
   // Icon string -> IconData mapping (same as dashboard)
   static const _iconMap = <String, IconData>{
@@ -102,7 +115,9 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
     // Fetch posts only for active modules
     final posts = <_PostItem>[];
     final futures = _activeModules.map((m) => _fetchModulePosts(m));
+    final statsFuture = _fetchViewStats();
     final results = await Future.wait(futures);
+    final viewStats = await statsFuture;
     for (final list in results) {
       posts.addAll(list);
     }
@@ -112,9 +127,32 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
     if (mounted) {
       setState(() {
         _allPosts = posts;
+        _viewStats = viewStats;
         _isLoading = false;
       });
     }
+  }
+
+  /// Viewer / caller counts for all my posts in one call. Empty on any failure, so the
+  /// list still loads against a server that does not have the endpoint yet.
+  Future<Map<String, _ViewStats>> _fetchViewStats() async {
+    final stats = <String, _ViewStats>{};
+    try {
+      final response = await ApiClient.get('/contact-views/my-posts/summary');
+      final data = response.data;
+      if (response.statusCode == 200 && data is Map && data['data'] is List) {
+        for (final row in data['data'] as List) {
+          if (row is! Map) continue;
+          stats['${row['postType']}:${row['postId']}'] = _ViewStats(
+            viewers: int.tryParse('${row['viewers']}') ?? 0,
+            callers: int.tryParse('${row['callers']}') ?? 0,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching post view summary: $e');
+    }
+    return stats;
   }
 
   Future<List<_PostItem>> _fetchModulePosts(_ModuleConfig module) async {
@@ -151,6 +189,7 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
             moduleColor: module.color,
             moduleIcon: module.icon,
             deleteEndpoint: module.deleteEndpoint,
+            viewType: _viewTypeByFeature[module.featureKey] ?? module.featureKey,
             imageUrl: imageUrl,
             createdAt: createdAt,
           );
@@ -351,6 +390,8 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
                       style: TextStyle(fontSize: 11, color: Colors.grey[500]),
                     ),
                   ],
+                  const SizedBox(height: 6),
+                  _buildViewStats(post),
                 ],
               ),
             ),
@@ -359,6 +400,46 @@ class _MyPostsScreenState extends State<MyPostsScreen> {
               icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 22),
               tooltip: 'Delete',
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// "12 viewed · 3 called" — tap to see who.
+  Widget _buildViewStats(_PostItem post) {
+    final stats = _viewStats['${post.viewType}:${post.id}'] ?? const _ViewStats();
+    final hasViews = stats.viewers > 0;
+    final color = hasViews ? AppColors.primary : Colors.grey[500]!;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => showPostViewersSheet(
+        context,
+        postType: post.viewType,
+        postId: post.id,
+        postTitle: post.title,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.visibility_outlined, size: 15, color: color),
+            const SizedBox(width: 4),
+            Text(
+              '${stats.viewers} viewed',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color),
+            ),
+            if (stats.callers > 0) ...[
+              const SizedBox(width: 10),
+              const Icon(Icons.call_outlined, size: 14, color: Colors.green),
+              const SizedBox(width: 4),
+              Text(
+                '${stats.callers} called',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.green),
+              ),
+            ],
+            if (hasViews) Icon(Icons.chevron_right_rounded, size: 16, color: color),
           ],
         ),
       ),
@@ -447,6 +528,7 @@ class _PostItem {
   final Color moduleColor;
   final IconData moduleIcon;
   final String deleteEndpoint;
+  final String viewType;
   final String? imageUrl;
   final String createdAt;
 
@@ -458,7 +540,15 @@ class _PostItem {
     required this.moduleColor,
     required this.moduleIcon,
     required this.deleteEndpoint,
+    required this.viewType,
     this.imageUrl,
     required this.createdAt,
   });
+}
+
+class _ViewStats {
+  final int viewers;
+  final int callers;
+
+  const _ViewStats({this.viewers = 0, this.callers = 0});
 }

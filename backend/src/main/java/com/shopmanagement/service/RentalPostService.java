@@ -435,6 +435,38 @@ public class RentalPostService {
         return saved;
     }
 
+    /**
+     * Owner re-orders, removes or adds photos on their own post. Same ownership and
+     * moderation rules as {@link #userEditPost}; the first entry of keepImageUrls is the cover.
+     */
+    @Transactional
+    public RentalPost userUpdateImages(Long id, List<String> keepImageUrls, List<MultipartFile> newImages, String username) throws IOException {
+        RentalPost post = rentalPostRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Rental post not found"));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!post.getSellerUserId().equals(user.getId())) {
+            throw new RuntimeException("You can only edit your own posts");
+        }
+
+        if (post.getStatus() == PostStatus.DELETED || post.getStatus() == PostStatus.REJECTED) {
+            throw new RuntimeException("Deleted or rejected posts cannot be edited");
+        }
+
+        List<String> finalUrls = postImageOrderService.resolveOrderedImages(
+                post.getImageUrls(), keepImageUrls, newImages, "rentals");
+        post.setImageUrls(postImageOrderService.toCsv(finalUrls));
+
+        post.setStatus(postModerationPolicy.editKeepsApproval("rental")
+                ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);
+
+        RentalPost saved = rentalPostRepository.save(post);
+        log.info("Rental post images user-updated: id={}, userId={}, imageCount={}", id, user.getId(), finalUrls.size());
+        return saved;
+    }
+
     @Transactional
     public RentalPost userEditPost(Long id, Map<String, Object> updates, String username) {
         RentalPost post = rentalPostRepository.findById(id)

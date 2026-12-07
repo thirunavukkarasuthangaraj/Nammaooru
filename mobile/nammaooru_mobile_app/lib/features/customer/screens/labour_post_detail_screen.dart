@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/utils/image_url_helper.dart';
+import '../../../core/services/contact_view_service.dart';
 import '../services/labour_service.dart';
+import '../utils/labour_rate.dart';
 
 class LabourPostDetailScreen extends StatefulWidget {
   final Map<String, dynamic> post;
@@ -59,6 +61,13 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
     'CAR_REPAIR': 'Car Repair',
     'TYRE_PUNCTURE': 'Tyre Puncture',
     'GENERAL_LABOUR': 'General Labour',
+    'SWEET_MASTER': 'Sweet Master',
+    'CLEANER': 'Cleaner',
+    'GARDENER': 'Gardener',
+    'COOK': 'Cook',
+    'CCTV_TECHNICIAN': 'CCTV Technician',
+    'COMPUTER_TECHNICIAN': 'Computer Technician',
+    'MOBILE_TECHNICIAN': 'Mobile Technician',
     'OTHER': 'Other',
   };
 
@@ -79,6 +88,13 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
     'CAR_REPAIR': Icons.directions_car,
     'TYRE_PUNCTURE': Icons.tire_repair,
     'GENERAL_LABOUR': Icons.person,
+    'SWEET_MASTER': Icons.cake,
+    'CLEANER': Icons.cleaning_services,
+    'GARDENER': Icons.yard,
+    'COOK': Icons.restaurant,
+    'CCTV_TECHNICIAN': Icons.videocam,
+    'COMPUTER_TECHNICIAN': Icons.computer,
+    'MOBILE_TECHNICIAN': Icons.phone_android,
     'OTHER': Icons.work,
   };
 
@@ -86,6 +102,11 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'LABOUR',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
     if (_imageUrls.length > 1) {
       _autoSlideTimer = Timer.periodic(const Duration(seconds: 3), (_) {
         if (!_pageController.hasClients) return;
@@ -234,7 +255,11 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
     final isUnavailable = post['status'] == 'SOLD';
     final category = post['category']?.toString() ?? '';
     final categoryIcon = _categoryIcons[category] ?? Icons.work;
-    final categoryLabel = _categoryLabels[category] ?? category;
+    final customCategory = post['customCategory']?.toString().trim() ?? '';
+    final categoryLabel = (category == 'OTHER' && customCategory.isNotEmpty)
+        ? customCategory
+        : (_categoryLabels[category] ?? category);
+    final rateInfo = LabourRate.summary(post);
     final imageUrls = _imageUrls;
 
     return Scaffold(
@@ -434,8 +459,11 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
                   const SizedBox(height: 16),
 
                   // Detail rows
-                  if (post['experience'] != null && post['experience'].toString().isNotEmpty)
-                    _buildDetailRow(Icons.work_history, langProvider.getText('Experience', 'அனுபவம்'), post['experience']),
+                  if (rateInfo.isNotEmpty)
+                    _buildDetailRow(Icons.currency_rupee, langProvider.getText('Charges', 'கூலி'), rateInfo),
+                  if (LabourExperience.text(post['experience']).isNotEmpty)
+                    _buildDetailRow(Icons.work_history, langProvider.getText('Experience', 'அனுபவம்'),
+                        LabourExperience.text(post['experience'], tamil: langProvider.showTamil)),
 
                   if (post['phone'] != null && post['phone'].toString().isNotEmpty)
                     Builder(builder: (context) {
@@ -522,6 +550,7 @@ class _LabourPostDetailScreenState extends State<LabourPostDetailScreen> {
                               final phone = post['phone']?.toString() ?? '';
                               if (phone.isNotEmpty) {
                                 final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                                ContactViewService.log(postType: 'LABOUR', postId: post['id'] ?? 0, postTitle: (post['title'] ?? post['name'] ?? '').toString(), sellerPhone: phone);
                                 final uri = Uri.parse('tel:$cleanPhone');
                                 try {
                                   await launchUrl(uri, mode: LaunchMode.externalApplication);

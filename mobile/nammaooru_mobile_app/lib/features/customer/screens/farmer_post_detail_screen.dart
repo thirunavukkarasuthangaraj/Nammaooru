@@ -45,6 +45,11 @@ class _FarmerPostDetailScreenState extends State<FarmerPostDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'FARMER',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
   }
 
   @override

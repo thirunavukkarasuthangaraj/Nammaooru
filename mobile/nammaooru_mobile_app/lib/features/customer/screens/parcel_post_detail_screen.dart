@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/utils/image_url_helper.dart';
+import '../../../core/services/contact_view_service.dart';
 import '../services/parcel_service.dart';
 
 class ParcelPostDetailScreen extends StatefulWidget {
@@ -56,6 +57,11 @@ class _ParcelPostDetailScreenState extends State<ParcelPostDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'PARCEL',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
   }
 
   @override
@@ -561,6 +567,7 @@ class _ParcelPostDetailScreenState extends State<ParcelPostDetailScreen> {
                               final phone = post['phone']?.toString() ?? '';
                               if (phone.isNotEmpty) {
                                 final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                                ContactViewService.log(postType: 'PARCEL', postId: post['id'] ?? 0, postTitle: (post['title'] ?? post['name'] ?? '').toString(), sellerPhone: phone);
                                 final uri = Uri.parse('tel:$cleanPhone');
                                 try {
                                   await launchUrl(uri, mode: LaunchMode.externalApplication);

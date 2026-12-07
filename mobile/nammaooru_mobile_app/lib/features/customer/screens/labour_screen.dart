@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -15,8 +17,11 @@ import '../../../core/services/location_service.dart';
 import '../../../shared/widgets/post_filter_bar.dart';
 import '../../../core/services/contact_view_service.dart';
 import '../services/labour_service.dart';
+import '../utils/labour_rate.dart';
 import '../widgets/renewal_payment_handler.dart';
 import '../widgets/voice_input_button.dart';
+import '../widgets/post_images_editor.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import 'create_labour_screen.dart';
 import 'labour_post_detail_screen.dart';
 
@@ -76,6 +81,7 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
     'CAR_REPAIR': 'Car Repair',
     'TYRE_PUNCTURE': 'Tyre Puncture',
     'GENERAL_LABOUR': 'General Labour',
+    'SWEET_MASTER': 'Sweet Master',
     'OTHER': 'Other',
   };
 
@@ -103,6 +109,7 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
     'CAR_REPAIR': 'கார் ரிப்பேர்',
     'TYRE_PUNCTURE': 'டயர் பஞ்சர்',
     'GENERAL_LABOUR': 'கூலி',
+    'SWEET_MASTER': 'ஸ்வீட் மாஸ்டர்',
     'OTHER': 'பிற',
   };
 
@@ -129,8 +136,21 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
     'CAR_REPAIR': Icons.directions_car,
     'TYRE_PUNCTURE': Icons.tire_repair,
     'GENERAL_LABOUR': Icons.person,
+    'SWEET_MASTER': Icons.cake,
     'OTHER': Icons.work,
   };
+
+  /// Distance options for the first filter chip. Mirrors PostFilterBar's list.
+  static const List<MapEntry<double, String>> _radiusOptions = [
+    MapEntry(5, '5 km'),
+    MapEntry(10, '10 km'),
+    MapEntry(25, '25 km'),
+    MapEntry(50, '50 km'),
+    MapEntry(100, '100 km'),
+    MapEntry(PostFilterBar.kUnlimitedRadius, 'Any Distance'),
+  ];
+
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -142,6 +162,10 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
       }
     });
     _scrollController.addListener(_onScroll);
+    // Keeps the clear (x) button in step with what's typed or dictated.
+    _searchController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadPosts();
   }
 
@@ -149,6 +173,7 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
   void dispose() {
     _tabController.dispose();
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -252,6 +277,67 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
   String _getCategoryDisplay(String? category) {
     if (category == null) return '';
     return _categoryLabels[category] ?? category;
+  }
+
+  /// "Other" posts carry the trade the worker typed; show that instead of "Other".
+  String _categoryLabelFor(Map<String, dynamic> post) {
+    final category = post['category']?.toString() ?? '';
+    final custom = post['customCategory']?.toString().trim() ?? '';
+    if (category == 'OTHER' && custom.isNotEmpty) return custom;
+    return _getCategoryDisplay(category);
+  }
+
+  /// Straight-line distance from the browsing position, or null when either
+  /// side has no coordinates. The API already sorts nearest-first; this just
+  /// puts the number on the card.
+  double? _distanceKm(Map<String, dynamic> post) {
+    final lat = double.tryParse(post['latitude']?.toString() ?? '');
+    final lng = double.tryParse(post['longitude']?.toString() ?? '');
+    final uLat = _userLatitude;
+    final uLng = _userLongitude;
+    if (lat == null || lng == null || uLat == null || uLng == null) return null;
+    const r = 6371.0;
+    final dLat = _deg2rad(lat - uLat);
+    final dLng = _deg2rad(lng - uLng);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(_deg2rad(uLat)) * math.cos(_deg2rad(lat)) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  static double _deg2rad(double d) => d * math.pi / 180;
+
+  static String _formatDistance(double km) {
+    if (km < 1) return '${(km * 1000).round()} m away';
+    if (km < 10) return '${km.toStringAsFixed(1)} km away';
+    return '${km.round()} km away';
+  }
+
+  Future<void> _whatsAppOrLogin(Map<String, dynamic> post) async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    if (!authProvider.isAuthenticated) {
+      context.go('/register');
+      return;
+    }
+    final phone = (post['phone'] ?? '').toString();
+    final clean = phone.replaceAll(RegExp(r'[^0-9]'), '');
+    if (clean.isEmpty) return;
+    ContactViewService.log(
+      postType: 'LABOUR',
+      postId: post['id'] ?? 0,
+      postTitle: post['title'] ?? post['name'] ?? '',
+      sellerPhone: phone,
+      ownerUserId: post['userId'] != null ? int.tryParse(post['userId'].toString()) : null,
+    );
+    final whatsappPhone = clean.startsWith('91') && clean.length > 10 ? clean : '91$clean';
+    final message = Uri.encodeComponent('Hi, I saw your listing on NammaOoru: ${post['name']} (${_categoryLabelFor(post)})');
+    final uri = Uri.parse('https://wa.me/$whatsappPhone?text=$message');
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp')));
+      }
+    }
   }
 
   String _getCategoryTamil(String cat, BuildContext context) {
@@ -436,12 +522,37 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final langProvider = Provider.of<LanguageProvider>(context);
+    final areaLabel = LocationService.manualLocationLabel?.trim();
     return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
-        title: Text(
-          langProvider.getText('Labours', 'தொழிலாளர்கள்'),
-          style: const TextStyle(fontWeight: FontWeight.bold),
+        titleSpacing: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              langProvider.getText('Find Skilled Labours', 'திறமையான தொழிலாளர்கள்'),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on, size: 12, color: Colors.white70),
+                const SizedBox(width: 3),
+                Flexible(
+                  child: Text(
+                    (areaLabel != null && areaLabel.isNotEmpty)
+                        ? areaLabel
+                        : langProvider.getText('Near you', 'உங்களுக்கு அருகில்'),
+                    style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.normal),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
         backgroundColor: _labourBlue,
         foregroundColor: Colors.white,
@@ -449,12 +560,34 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: Colors.white,
+          indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: const TextStyle(fontSize: 13),
+          labelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
           tabs: [
-            Tab(text: langProvider.getText('Browse', 'பார்க்க')),
+            Tab(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(langProvider.getText('Browse Workers', 'தொழிலாளர்கள்')),
+                  if (_posts.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.22),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_posts.length}${_hasMore ? '+' : ''}',
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             Tab(text: '${langProvider.getText('My Posts', 'என் பதிவுகள்')}${_myPosts.isNotEmpty ? ' (${_myPosts.length})' : ''}'),
           ],
         ),
@@ -466,12 +599,21 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
           _buildMyPostsTab(),
         ],
       ),
-      floatingActionButton: _posts.isEmpty && _tabController.index == 0 ? null : FloatingActionButton(
-        onPressed: () => _navigateToCreatePost(),
-        backgroundColor: _labourBlue,
-        foregroundColor: Colors.white,
-        child: const Icon(Icons.add, size: 28),
-      ),
+      floatingActionButton: _posts.isEmpty && _tabController.index == 0
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _navigateToCreatePost(),
+              backgroundColor: _labourBlue,
+              foregroundColor: Colors.white,
+              // The app theme sets CircleBorder for all FABs, which clips an
+              // extended one to a circle and cuts the label off ("POST WO").
+              shape: const StadiumBorder(),
+              icon: const Icon(Icons.add, size: 22),
+              label: Text(
+                langProvider.getText('POST WORK', 'பதிவு செய்'),
+                style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5),
+              ),
+            ),
     );
   }
 
@@ -485,26 +627,202 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
 
   // ─── Tab 1: Browse Labours ───
 
+  /// Runs a search from the box or the mic. If the text names a trade — in
+  /// English ("painter") or Tamil ("பெயிண்டர்", what Tamil dictation produces)
+  /// — that trade becomes the category filter and is dropped from the text, so
+  /// "பெயிண்டர் ஆம்பூர்" selects Painter and searches "ஆம்பூர்" instead of
+  /// sending a Tamil word the English category column could never match.
+  void _submitSearch(String text) {
+    var remaining = text.trim();
+    String? matchedCategory;
+    if (remaining.isNotEmpty) {
+      final lower = remaining.toLowerCase();
+      for (final cat in _categoryLabels.keys) {
+        if (cat == 'All') continue;
+        for (final label in [_categoryLabels[cat]!, _categoryTamilMap[cat] ?? '']) {
+          if (label.isEmpty) continue;
+          final l = label.toLowerCase();
+          final idx = lower.indexOf(l);
+          if (idx < 0) continue;
+          matchedCategory = cat;
+          remaining = (remaining.substring(0, idx) + remaining.substring(idx + label.length))
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
+          break;
+        }
+        if (matchedCategory != null) break;
+      }
+    }
+
+    final categoryChanged = matchedCategory != null && matchedCategory != _selectedCategory;
+    if (remaining == _searchText && !categoryChanged) return;
+    setState(() {
+      _searchText = remaining;
+      if (matchedCategory != null) _selectedCategory = matchedCategory;
+    });
+    if (matchedCategory != null && remaining.isEmpty) {
+      // The whole phrase was a trade name: keep the box showing what was said
+      // but the real filter is the chip, so don't leave stale text to re-send.
+      _searchController.clear();
+    }
+    _loadPosts();
+  }
+
+  /// Search box (name / skill / place, with voice) plus one row of chips:
+  /// distance first, then "All" and every trade. Replaces the shared
+  /// PostFilterBar so the labour screen can match its own design.
+  Widget _buildSearchHeader() {
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
+    const green = VillageTheme.primaryGreen;
+    final currentRadius = _radiusOptions.firstWhere(
+      (o) => o.key == _selectedRadius,
+      orElse: () => _radiusOptions.last,
+    );
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _submitSearch,
+              style: const TextStyle(fontSize: 14.5),
+              decoration: InputDecoration(
+                hintText: langProvider.getText(
+                    'Search by name, skill (e.g. Painter, Mason)', 'பெயர், தொழில் (எ.கா. பெயிண்டர், மேஸ்திரி)'),
+                hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
+                prefixIcon: Icon(Icons.search, color: Colors.grey[500]),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_searchController.text.isNotEmpty || _searchText.isNotEmpty)
+                      IconButton(
+                        icon: Icon(Icons.clear, color: Colors.grey[500], size: 18),
+                        tooltip: 'Clear',
+                        onPressed: () {
+                          _searchController.clear();
+                          _submitSearch('');
+                        },
+                      ),
+                    VoiceInputButton(controller: _searchController, onResult: _submitSearch),
+                    const SizedBox(width: 4),
+                  ],
+                ),
+                filled: true,
+                fillColor: Colors.grey[100],
+                contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: _labourBlue, width: 1.4),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                // Distance chip (popup menu)
+                PopupMenuButton<double>(
+                  onSelected: (radius) {
+                    setState(() => _selectedRadius = radius);
+                    _loadPosts();
+                  },
+                  offset: const Offset(0, 40),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  itemBuilder: (context) => _radiusOptions.map((o) {
+                    return PopupMenuItem<double>(
+                      value: o.key,
+                      child: Row(
+                        children: [
+                          if (o.key == _selectedRadius)
+                            const Icon(Icons.check, size: 16, color: green)
+                          else
+                            const SizedBox(width: 16),
+                          const SizedBox(width: 8),
+                          Text(o.value),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  child: _filterChip(
+                    label: currentRadius.value,
+                    icon: Icons.my_location,
+                    selected: false,
+                    color: green,
+                    outlined: true,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ..._categoryLabels.keys.map((cat) {
+                  final isAll = cat == 'All';
+                  final selected = isAll ? _selectedCategory == null : _selectedCategory == cat;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () => _onCategorySelected(cat),
+                      child: _filterChip(
+                        label: _getCategoryTamil(cat, context),
+                        icon: isAll ? (selected ? Icons.check : null) : _categoryIcons[cat],
+                        selected: selected,
+                        color: isAll ? green : _labourBlue,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip({
+    required String label,
+    IconData? icon,
+    required bool selected,
+    required Color color,
+    bool outlined = false,
+  }) {
+    final bg = selected ? color : (outlined ? color.withOpacity(0.08) : Colors.white);
+    final fg = selected ? Colors.white : (outlined ? color : Colors.grey[800]!);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: selected || outlined ? color : Colors.grey.shade300, width: selected ? 0 : 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: selected ? Colors.white : color),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: fg),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBrowseTab() {
     return Column(
       children: [
-        PostFilterBar(
-          categories: _categoryLabels.keys.toList(),
-          selectedCategory: _selectedCategory,
-          onCategoryChanged: (cat) => _onCategorySelected(cat ?? 'All'),
-          selectedRadius: _selectedRadius,
-          onRadiusChanged: (radius) {
-            setState(() => _selectedRadius = radius);
-            _loadPosts();
-          },
-          searchText: _searchText,
-          onSearchSubmitted: (text) {
-            setState(() => _searchText = text);
-            _loadPosts();
-          },
-          accentColor: VillageTheme.primaryGreen,
-          categoryLabelBuilder: (cat) => _getCategoryTamil(cat, context),
-        ),
+        _buildSearchHeader(),
         // Posts list. The trade-icon grid that used to sit here was removed: it pushed
         // the actual labour listings a full screen down, and the chip row above already
         // offers the same filtering in a fraction of the height.
@@ -534,7 +852,7 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
                       );
                     }),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                       child: Column(
                         children: _posts.map((p) => _buildPostCard(p)).toList(),
                       ),
@@ -544,9 +862,9 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
                         padding: EdgeInsets.all(16),
                         child: Center(child: CircularProgressIndicator()),
                       ),
-                    // Clears the floating "+" button so it never overlaps
-                    // the last card's Call/Report row.
-                    const SizedBox(height: 88),
+                    // Clears the floating "Post Work" button so it never
+                    // overlaps the last card's Call/WhatsApp row.
+                    const SizedBox(height: 96),
                   ],
                 ],
               ),
@@ -647,179 +965,308 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
 
   Widget _buildPostCard(Map<String, dynamic> post) {
     final isUnavailable = post['status'] == 'SOLD';
+    final isFeatured = post['featured'] == true;
     final allImageUrls = _getAllImageUrls(post);
     final category = post['category']?.toString() ?? '';
     final categoryIcon = _categoryIcons[category] ?? Icons.work;
-    final experience = post['experience']?.toString();
-    final location = post['location']?.toString();
+    final experience = LabourExperience.short(post['experience']);
+    final location = post['location']?.toString().trim() ?? '';
+    final distance = _distanceKm(post);
+    final rateParts = LabourRate.parts(post);
+    final langProvider = Provider.of<LanguageProvider>(context, listen: false);
 
     return GestureDetector(
       onTap: () => _navigateToDetail(post),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Image or icon
-                  if (allImageUrls.isNotEmpty)
-                    _SmartThumbnail(
-                      // Keyed to this post: without it Flutter reuses the State object
-                      // across posts at the same position and the photo lags one behind.
-                      key: ValueKey('labour-thumb-${post['id']}'),
-                      imageUrls: allImageUrls,
-                      width: 110,
-                      icon: categoryIcon,
-                      accentColor: _labourBlue,
-                    )
-                  else
-                    Container(
-                      width: 110,
-                      color: _labourBlue.withOpacity(0.08),
-                      child: Icon(categoryIcon, size: 36, color: _labourBlue),
-                    ),
-                  // Details
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                      child: Column(
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildAvatar(post, allImageUrls, categoryIcon, isFeatured: isFeatured, isUnavailable: isUnavailable),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Name
-                          Builder(builder: (context) {
-                            final isLoggedIn = Provider.of<AuthProvider>(context, listen: false).isAuthenticated;
-                            final nameText = Text(
-                              post['name'] ?? '',
-                              style: const TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w700,
-                                color: VillageTheme.primaryText,
+                          Expanded(
+                            child: Builder(builder: (context) {
+                              final isLoggedIn = Provider.of<AuthProvider>(context, listen: false).isAuthenticated;
+                              final nameText = Text(
+                                post['name'] ?? '',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: VillageTheme.primaryText,
+                                  height: 1.15,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              );
+                              return isLoggedIn
+                                  ? nameText
+                                  : ClipRect(
+                                      child: ImageFiltered(imageFilter: _nameBlurFilter, child: nameText),
+                                    );
+                            }),
+                          ),
+                          if (isUnavailable)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(6)),
+                              child: const Text('UNAVAILABLE',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 9)),
+                            )
+                          else if (isFeatured)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.shade50,
+                                borderRadius: BorderRadius.circular(8),
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            );
-                            return isLoggedIn
-                                ? nameText
-                                : ClipRect(
-                                    child: ImageFiltered(
-                                      imageFilter: _nameBlurFilter,
-                                      child: nameText,
-                                    ),
-                                  );
-                          }),
-                          const SizedBox(height: 8),
-                          // Category badge
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.star, size: 12, color: Colors.amber.shade700),
+                                  const SizedBox(width: 2),
+                                  Text('Featured',
+                                      style: TextStyle(
+                                          fontSize: 10, fontWeight: FontWeight.w700, color: Colors.amber.shade800)),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
                               color: _labourBlue.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(categoryIcon, size: 12, color: _labourBlue),
-                                const SizedBox(width: 4),
+                                Icon(categoryIcon, size: 13, color: _labourBlue),
+                                const SizedBox(width: 5),
                                 Text(
-                                  _getCategoryDisplay(category),
-                                  style: const TextStyle(fontSize: 11.5, color: _labourBlue, fontWeight: FontWeight.w600),
+                                  _categoryLabelFor(post),
+                                  style: const TextStyle(fontSize: 12.5, color: _labourBlue, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 8),
-                          if (experience != null && experience.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: _infoChip(Icons.work_history_rounded, experience),
-                            ),
-                          if (location != null && location.isNotEmpty)
-                            _infoChip(Icons.location_on_rounded, location),
-                          const Spacer(),
-                          // Call & Report buttons
-                          if (!isUnavailable)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SizedBox(
-                                    height: 36,
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _callOrLogin(post),
-                                      icon: const Icon(Icons.call, size: 16),
-                                      label: const Text('Call', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: _labourBlue,
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Container(
-                                  height: 36,
-                                  width: 36,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade100,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: IconButton(
-                                    onPressed: () => _showReportDialog(post),
-                                    icon: Icon(Icons.flag_outlined, color: Colors.grey[500], size: 17),
-                                    padding: EdgeInsets.zero,
-                                    tooltip: 'Report this listing',
-                                  ),
-                                ),
-                              ],
-                            ),
+                          if (experience.isNotEmpty) _infoChip(Icons.work_outline, experience),
                         ],
+                      ),
+                      if (rateParts.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: rateParts
+                              .map((r) => Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: VillageTheme.primaryGreen.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      r,
+                                      style: const TextStyle(
+                                          fontSize: 12.5, fontWeight: FontWeight.w800, color: VillageTheme.primaryGreen),
+                                    ),
+                                  ))
+                              .toList(),
+                        ),
+                      ],
+                      if (location.isNotEmpty || distance != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(Icons.location_on, size: 15, color: Colors.grey[600]),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                location,
+                                style: TextStyle(fontSize: 13, color: Colors.grey[800], fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (distance != null) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: Text('•', style: TextStyle(color: Colors.grey[400])),
+                              ),
+                              Text(
+                                _formatDistance(distance),
+                                style: TextStyle(fontSize: 12.5, color: Colors.grey[600]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (!isUnavailable) ...[
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: () => _callOrLogin(post),
+                        icon: const Icon(Icons.call, size: 18),
+                        label: Text(
+                          langProvider.getText('Call Now', 'அழைக்க'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _labourBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
                       ),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  _squareAction(
+                    icon: Icons.chat,
+                    color: const Color(0xFF25D366),
+                    background: const Color(0xFFE8F8EE),
+                    tooltip: 'WhatsApp',
+                    onTap: () => _whatsAppOrLogin(post),
+                  ),
+                  const SizedBox(width: 8),
+                  _squareAction(
+                    icon: Icons.flag_outlined,
+                    color: Colors.grey.shade600,
+                    background: Colors.grey.shade100,
+                    tooltip: 'Report this listing',
+                    onTap: () => _showReportDialog(post),
+                  ),
                 ],
               ),
-            ),
-            // UNAVAILABLE badge
-            if (isUnavailable)
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'UNAVAILABLE',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 10,
-                    ),
-                  ),
-                ),
-              ),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _squareAction({
+    required IconData icon,
+    required Color color,
+    required Color background,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: color.withOpacity(0.35)),
+            ),
+            child: Icon(icon, color: color, size: 21),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Round photo (or trade icon) with a small status badge at the corner:
+  /// gold star for featured posts, blue tick otherwise.
+  Widget _buildAvatar(Map<String, dynamic> post, List<String> allImageUrls, IconData categoryIcon,
+      {required bool isFeatured, required bool isUnavailable}) {
+    const size = 84.0;
+    final ringColor = isFeatured ? Colors.amber.shade600 : _labourBlue.withOpacity(0.25);
+    final Widget inner = allImageUrls.isNotEmpty
+        ? _SmartThumbnail(
+            // Keyed to this post: without it Flutter reuses the State object
+            // across posts at the same position and the photo lags one behind.
+            key: ValueKey('labour-thumb-${post['id']}'),
+            imageUrls: allImageUrls,
+            width: size,
+            icon: categoryIcon,
+            accentColor: _labourBlue,
+          )
+        : Container(
+            color: _labourBlue.withOpacity(0.08),
+            child: Icon(categoryIcon, size: 32, color: _labourBlue),
+          );
+
+    return SizedBox(
+      width: size + 6,
+      height: size + 6,
+      child: Stack(
+        children: [
+          Container(
+            width: size + 6,
+            height: size + 6,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ringColor, width: 2)),
+            child: ClipOval(
+              child: Opacity(
+                opacity: isUnavailable ? 0.45 : 1,
+                child: SizedBox(width: size, height: size, child: inner),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 2,
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: isFeatured ? Colors.amber.shade600 : _labourBlue,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+              child: Icon(isFeatured ? Icons.star : Icons.check, size: 13, color: Colors.white),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1141,12 +1588,18 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _getCategoryDisplay(category),
+                        _categoryLabelFor(post),
                         style: TextStyle(fontSize: 13, color: _labourBlue, fontWeight: FontWeight.w500),
                       ),
-                      if (post['experience'] != null && post['experience'].toString().isNotEmpty) ...[
+                      if (LabourExperience.text(post['experience']).isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        Text(post['experience'], style: TextStyle(fontSize: 13, color: Colors.grey[600])),
+                        Text('${LabourExperience.text(post['experience'])} experience',
+                            style: TextStyle(fontSize: 13, color: Colors.grey[600])),
+                      ],
+                      if (LabourRate.summary(post).isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(LabourRate.summary(post),
+                            style: const TextStyle(fontSize: 13, color: VillageTheme.primaryGreen, fontWeight: FontWeight.w700)),
                       ],
                       if (isExpiringSoon || isExpired) ...[
                         const SizedBox(height: 8),
@@ -1300,11 +1753,27 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
   void _showEditLabourSheet(Map<String, dynamic> post) {
     final nameController = TextEditingController(text: post['name'] ?? '');
     final phoneController = TextEditingController(text: post['phone'] ?? '');
-    final experienceController = TextEditingController(text: post['experience'] ?? '');
+    // Old posts may hold "27 years"; the field edits just the number.
+    final originalExperience = LabourExperience.years(post['experience'])?.toString() ?? (post['experience'] ?? '').toString();
+    final experienceController = TextEditingController(text: originalExperience);
     final locationController = TextEditingController(text: post['location'] ?? '');
     final descController = TextEditingController(text: post['description'] ?? '');
+    final isOtherCategory = post['category']?.toString() == 'OTHER';
+    final originalCustomCategory = (post['customCategory'] ?? '').toString();
+    final customCategoryController = TextEditingController(text: originalCustomCategory);
+    String rateText(dynamic v) {
+      final d = double.tryParse(v?.toString() ?? '');
+      if (d == null || d <= 0) return '';
+      return d == d.roundToDouble() ? d.round().toString() : d.toString();
+    }
+    final originalRatePerDay = rateText(post['ratePerDay']);
+    final originalRatePerHour = rateText(post['ratePerHour']);
+    final originalRateNote = (post['rateInfo'] ?? '').toString();
+    final ratePerDayController = TextEditingController(text: originalRatePerDay);
+    final ratePerHourController = TextEditingController(text: originalRatePerHour);
+    final rateNoteController = TextEditingController(text: originalRateNote);
     bool isSaving = false;
-    bool imageDeleted = false;
+    final imagesCtrl = PostImagesController.fromPost(post);
 
     showModalBottomSheet(
       context: context,
@@ -1328,52 +1797,61 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
                 const SizedBox(height: 12),
                 TextField(controller: nameController, decoration: InputDecoration(labelText: 'Name', border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: nameController))),
                 const SizedBox(height: 12),
-                if (post['imageUrl'] != null && post['imageUrl'].toString().isNotEmpty) ...[
-                  const Text('Current Image', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          post['imageUrl'].toString(),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            height: 80,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image, color: Colors.grey),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setSheetState(() => imageDeleted = true),
-                          child: Container(
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close, color: Colors.white, size: 16),
-                          ),
-                        ),
-                      ),
-                      if (imageDeleted)
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-                          child: const Center(child: Text('Image will be removed', style: TextStyle(color: Colors.white))),
-                        ),
-                    ],
+                PostImagesEditor(controller: imagesCtrl, maxImages: 3, accentColor: Colors.blue.shade700),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneController,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+                  decoration: const InputDecoration(labelText: 'Phone', prefixText: '+91 ', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                if (isOtherCategory) ...[
+                  TextField(
+                    controller: customCategoryController,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Your skill / trade',
+                      hintText: 'e.g., Borewell operator, Sweet master',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: VoiceInputButton(controller: customCategoryController),
+                    ),
                   ),
                   const SizedBox(height: 12),
                 ],
-                TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'Phone', border: OutlineInputBorder()), keyboardType: TextInputType.phone),
+                TextField(
+                  controller: experienceController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)],
+                  decoration: const InputDecoration(labelText: 'Experience', suffixText: 'years', border: OutlineInputBorder()),
+                ),
                 const SizedBox(height: 12),
-                TextField(controller: experienceController, decoration: const InputDecoration(labelText: 'Experience', border: OutlineInputBorder())),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: ratePerDayController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'Per day', prefixText: '₹ ', suffixText: '/day', border: OutlineInputBorder()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: ratePerHourController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'Per hour', prefixText: '₹ ', suffixText: '/hr', border: OutlineInputBorder()),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 12),
-                TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Location', border: OutlineInputBorder())),
+                TextField(
+                  controller: rateNoteController,
+                  decoration: const InputDecoration(labelText: 'Rate note (e.g., Negotiable, ₹2000 per job)', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 12),
+                LocationAutocompleteField(controller: locationController, labelText: 'Location', accentColor: Colors.blue.shade700),
                 const SizedBox(height: 12),
                 TextField(controller: descController, decoration: InputDecoration(labelText: 'Description', border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: descController)), maxLines: null, minLines: 3),
                 const SizedBox(height: 16),
@@ -1385,12 +1863,23 @@ class _LabourScreenState extends State<LabourScreen> with SingleTickerProviderSt
                       final updates = <String, dynamic>{};
                       if (nameController.text != (post['name'] ?? '')) updates['name'] = nameController.text;
                       if (phoneController.text != (post['phone'] ?? '')) updates['phone'] = phoneController.text;
-                      if (experienceController.text != (post['experience'] ?? '')) updates['experience'] = experienceController.text;
+                      if (experienceController.text.trim() != originalExperience) updates['experience'] = experienceController.text.trim();
+                      if (isOtherCategory && customCategoryController.text.trim() != originalCustomCategory) {
+                        updates['customCategory'] = customCategoryController.text.trim();
+                      }
+                      if (ratePerDayController.text.trim() != originalRatePerDay) updates['ratePerDay'] = ratePerDayController.text.trim();
+                      if (ratePerHourController.text.trim() != originalRatePerHour) updates['ratePerHour'] = ratePerHourController.text.trim();
+                      if (rateNoteController.text.trim() != originalRateNote) updates['rateInfo'] = rateNoteController.text.trim();
                       if (locationController.text != (post['location'] ?? '')) updates['location'] = locationController.text;
                       if (descController.text != (post['description'] ?? '')) updates['description'] = descController.text;
-                      if (imageDeleted) updates['imageUrl'] = '';
-                      if (updates.isEmpty) { Navigator.pop(ctx); return; }
-                      final result = await _labourService.editPost(post['id'], updates);
+                      final imagesChanged = imagesCtrl.hasChanges;
+                      if (updates.isEmpty && !imagesChanged) { Navigator.pop(ctx); return; }
+                      var result = <String, dynamic>{'success': true, 'message': 'Post updated successfully'};
+                      if (updates.isNotEmpty) result = await _labourService.editPost(post['id'], updates);
+                      if (result['success'] == true && imagesChanged) {
+                        result = await _labourService.updateImages(post['id'],
+                            keepImageUrls: imagesCtrl.keepImageUrls, newImagePaths: imagesCtrl.newImagePaths);
+                      }
                       if (mounted) {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(

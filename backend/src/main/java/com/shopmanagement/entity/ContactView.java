@@ -36,6 +36,15 @@ public class ContactView {
     @Column(name = "seller_phone", length = 20)
     private String sellerPhone;
 
+    /** CONTACT = tapped Call (the original meaning of this table), VIEW = opened the post. */
+    @Builder.Default
+    @Column(name = "view_type", nullable = false, length = 20)
+    private String viewType = "CONTACT";
+
+    /** The post's owner, resolved on the server. Owners may only read rows carrying their own id. */
+    @Column(name = "owner_user_id")
+    private Long ownerUserId;
+
     @Column(name = "viewed_at", nullable = false)
     private LocalDateTime viewedAt;
 

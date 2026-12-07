@@ -3,6 +3,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/storage/secure_storage.dart';
+import 'post_image_update_api.dart';
 
 class MarketplaceService {
   final ApiService _apiService = ApiService();
@@ -287,6 +288,11 @@ class MarketplaceService {
         'message': 'An unexpected error occurred: $e',
       };
     }
+  }
+
+  /// Replace or remove the single photo on my marketplace post.
+  Future<Map<String, dynamic>> updateImage(int postId, {String? newImagePath, bool removeExisting = false}) {
+    return PostImageUpdateApi.updateSingleImage('/marketplace/$postId/image', newImagePath: newImagePath, removeExisting: removeExisting, tag: 'MARKETPLACE');
   }
 
   /// Edit a post (text fields only, no image changes)

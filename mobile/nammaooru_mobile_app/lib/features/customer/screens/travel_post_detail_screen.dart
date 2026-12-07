@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../core/auth/auth_provider.dart';
 import '../../../core/localization/language_provider.dart';
 import '../../../core/utils/image_url_helper.dart';
+import '../../../core/services/contact_view_service.dart';
 import '../services/travel_service.dart';
 
 class TravelPostDetailScreen extends StatefulWidget {
@@ -56,6 +57,11 @@ class _TravelPostDetailScreenState extends State<TravelPostDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'TRAVEL',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
   }
 
   @override
@@ -488,6 +494,7 @@ class _TravelPostDetailScreenState extends State<TravelPostDetailScreen> {
                               final phone = post['phone']?.toString() ?? '';
                               if (phone.isNotEmpty) {
                                 final cleanPhone = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                                ContactViewService.log(postType: 'TRAVEL', postId: post['id'] ?? 0, postTitle: (post['title'] ?? post['name'] ?? '').toString(), sellerPhone: phone);
                                 final uri = Uri.parse('tel:$cleanPhone');
                                 try {
                                   await launchUrl(uri, mode: LaunchMode.externalApplication);

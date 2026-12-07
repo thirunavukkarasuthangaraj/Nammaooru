@@ -432,6 +432,34 @@ public class RealEstateService {
     }
 
     @Transactional
+    public RealEstatePost userUpdateImages(Long id, List<String> keepImageUrls, List<MultipartFile> newImages, String username) throws IOException {
+        RealEstatePost post = realEstatePostRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!post.getOwnerUserId().equals(user.getId())) {
+            throw new RuntimeException("You can only edit your own posts");
+        }
+
+        if (post.getStatus() == PostStatus.DELETED || post.getStatus() == PostStatus.REJECTED) {
+            throw new RuntimeException("Deleted or rejected posts cannot be edited");
+        }
+
+        List<String> finalUrls = postImageOrderService.resolveOrderedImages(
+                post.getImageUrls(), keepImageUrls, newImages, "real-estate");
+        post.setImageUrls(postImageOrderService.toCsv(finalUrls));
+
+        post.setStatus(postModerationPolicy.editKeepsApproval("realestate")
+                ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);
+
+        RealEstatePost saved = realEstatePostRepository.save(post);
+        log.info("Real estate post images user-updated: id={}, userId={}, imageCount={}", id, user.getId(), finalUrls.size());
+        return saved;
+    }
+
+    @Transactional
     public RealEstatePost userEditPost(Long id, Map<String, Object> updates, String username) {
         RealEstatePost post = realEstatePostRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Post not found"));

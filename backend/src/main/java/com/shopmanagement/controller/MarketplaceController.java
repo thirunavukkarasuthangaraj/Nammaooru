@@ -299,6 +299,22 @@ public class MarketplaceController {
         }
     }
 
+    @PutMapping(value = "/{id}/image", consumes = "multipart/form-data")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<MarketplacePost>> userUpdateImage(
+            @PathVariable Long id,
+            @RequestParam(value = "removeExisting", defaultValue = "false") boolean removeExisting,
+            @RequestParam(value = "image", required = false) MultipartFile image) {
+        try {
+            String username = getCurrentUsername();
+            MarketplacePost post = marketplaceService.userUpdateImage(id, removeExisting, image, username);
+            return ResponseUtil.success(post, "Photo updated successfully. It will be reviewed again.");
+        } catch (Exception e) {
+            log.error("Error updating marketplace post image by owner", e);
+            return ResponseUtil.error(e.getMessage());
+        }
+    }
+
     @PutMapping("/{id}/edit")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<MarketplacePost>> userEditPost(

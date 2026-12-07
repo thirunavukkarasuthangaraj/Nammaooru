@@ -13,6 +13,7 @@ import '../../../core/localization/language_provider.dart';
 import '../services/travel_service.dart';
 import '../widgets/post_payment_handler.dart';
 import '../widgets/voice_input_button.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import '../../../core/utils/image_compressor.dart';
 import '../../../core/utils/form_validators.dart';
 import '../../../services/post_config_service.dart';
@@ -713,16 +714,15 @@ class _CreateTravelScreenState extends State<CreateTravelScreen> {
                 _buildLabel(langProvider.getText('From Location *',
                     '\u0BAA\u0BC1\u0BB1\u0BAA\u0BCD\u0BAA\u0B9F\u0BC1\u0BAE\u0BCD \u0B87\u0B9F\u0BAE\u0BCD *')),
                 const SizedBox(height: 6),
-                TextFormField(
+                LocationAutocompleteField(
                   controller: _fromLocationController,
-                  decoration: _inputDecoration(
-                    langProvider.getText('e.g., Chennai',
-                        '\u0B8E.\u0B95\u0BBE., \u0B9A\u0BC6\u0BA9\u0BCD\u0BA9\u0BC8'),
-                  ).copyWith(
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.my_location, color: _travelTeal),
-                      onPressed: _getLocation,
-                    ),
+                  hintText: langProvider.getText('e.g., Chennai',
+                      '\u0B8E.\u0B95\u0BBE., \u0B9A\u0BC6\u0BA9\u0BCD\u0BA9\u0BC8'),
+                  accentColor: _travelTeal,
+                  textInputAction: TextInputAction.next,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.my_location, color: _travelTeal),
+                    onPressed: _getLocation,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -742,12 +742,12 @@ class _CreateTravelScreenState extends State<CreateTravelScreen> {
                 _buildLabel(langProvider.getText('To Location *',
                     '\u0B9A\u0BC7\u0BB0\u0BC1\u0BAE\u0BCD \u0B87\u0B9F\u0BAE\u0BCD *')),
                 const SizedBox(height: 6),
-                TextFormField(
+                LocationAutocompleteField(
                   controller: _toLocationController,
-                  decoration: _inputDecoration(
-                    langProvider.getText('e.g., Tirupathi',
-                        '\u0B8E.\u0B95\u0BBE., \u0BA4\u0BBF\u0BB0\u0BC1\u0BAA\u0BCD\u0BAA\u0BA4\u0BBF'),
-                  ),
+                  hintText: langProvider.getText('e.g., Tirupathi',
+                      '\u0B8E.\u0B95\u0BBE., \u0BA4\u0BBF\u0BB0\u0BC1\u0BAA\u0BCD\u0BAA\u0BA4\u0BBF'),
+                  accentColor: _travelTeal,
+                  textInputAction: TextInputAction.next,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return langProvider.getText('To location is required',

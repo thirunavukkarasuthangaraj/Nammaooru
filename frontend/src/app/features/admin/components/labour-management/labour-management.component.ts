@@ -242,6 +242,7 @@ export class LabourManagementComponent implements OnInit {
       case 'CAR_REPAIR': return 'Car Repair';
       case 'TYRE_PUNCTURE': return 'Tyre Puncture';
       case 'GENERAL_LABOUR': return 'General Labour';
+      case 'SWEET_MASTER': return 'Sweet Master';
       case 'OTHER': return 'Other';
       default: return category;
     }

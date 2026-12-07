@@ -8,10 +8,27 @@ import '../../../core/utils/image_url_helper.dart';
 import '../../../core/services/contact_view_service.dart';
 import 'package:go_router/go_router.dart';
 
-class LocalShopPostDetailScreen extends StatelessWidget {
+class LocalShopPostDetailScreen extends StatefulWidget {
   final Map<String, dynamic> post;
 
   const LocalShopPostDetailScreen({super.key, required this.post});
+
+  @override
+  State<LocalShopPostDetailScreen> createState() => _LocalShopPostDetailScreenState();
+}
+
+class _LocalShopPostDetailScreenState extends State<LocalShopPostDetailScreen> {
+  Map<String, dynamic> get post => widget.post;
+
+  @override
+  void initState() {
+    super.initState();
+    ContactViewService.logPostView(
+      postType: 'LOCAL_SHOP',
+      postId: post['id'] ?? 0,
+      postTitle: (post['shopName'] ?? post['title'] ?? post['name'] ?? '').toString(),
+    );
+  }
 
   static const Color _shopColor = Color(0xFFFF6F00);
 

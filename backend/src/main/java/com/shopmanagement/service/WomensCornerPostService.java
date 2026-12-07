@@ -464,6 +464,34 @@ public class WomensCornerPostService {
     }
 
     @Transactional
+    public WomensCornerPost userUpdateImages(Long id, List<String> keepImageUrls, List<MultipartFile> newImages, String username) throws IOException {
+        WomensCornerPost post = womensCornerPostRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!post.getSellerUserId().equals(user.getId())) {
+            throw new RuntimeException("You can only edit your own posts");
+        }
+
+        if (post.getStatus() == PostStatus.DELETED || post.getStatus() == PostStatus.REJECTED) {
+            throw new RuntimeException("Deleted or rejected posts cannot be edited");
+        }
+
+        List<String> finalUrls = postImageOrderService.resolveOrderedImages(
+                post.getImageUrls(), keepImageUrls, newImages, "womens-corner");
+        post.setImageUrls(postImageOrderService.toCsv(finalUrls));
+
+        post.setStatus(postModerationPolicy.editKeepsApproval("womens_corner")
+                ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);
+
+        WomensCornerPost saved = womensCornerPostRepository.save(post);
+        log.info("Women's corner post images user-updated: id={}, userId={}, imageCount={}", id, user.getId(), finalUrls.size());
+        return saved;
+    }
+
+    @Transactional
     public WomensCornerPost userEditPost(Long id, Map<String, Object> updates, String username) {
         WomensCornerPost post = womensCornerPostRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Post not found"));

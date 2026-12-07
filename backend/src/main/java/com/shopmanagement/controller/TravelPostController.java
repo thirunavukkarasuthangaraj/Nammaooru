@@ -323,6 +323,25 @@ public class TravelPostController {
         }
     }
 
+    @PutMapping(value = "/{id}/images", consumes = "multipart/form-data")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<TravelPost>> userUpdateImages(
+            @PathVariable Long id,
+            @RequestParam(value = "keepImageUrls", required = false) String keepImageUrls,
+            @RequestParam(value = "images", required = false) List<MultipartFile> images) {
+        try {
+            String username = getCurrentUsername();
+            List<String> keep = (keepImageUrls != null && !keepImageUrls.isBlank())
+                    ? java.util.Arrays.stream(keepImageUrls.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                    : List.of();
+            TravelPost post = travelPostService.userUpdateImages(id, keep, images, username);
+            return ResponseUtil.success(post, "Photos updated successfully. It will be reviewed again.");
+        } catch (Exception e) {
+            log.error("Error updating travel post images by owner", e);
+            return ResponseUtil.error(e.getMessage());
+        }
+    }
+
     @PutMapping("/{id}/edit")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<TravelPost>> userEditPost(

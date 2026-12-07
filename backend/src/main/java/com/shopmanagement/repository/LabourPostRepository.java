@@ -74,17 +74,19 @@ public interface LabourPostRepository extends JpaRepository<LabourPost, Long> {
             "'(.)\\1+', '\\1', 'g')";
 
     // Every search token (split on whitespace/punctuation by the service) must
-    // appear in the normalised location, in any order, so "Ambur Krishnapuram"
-    // still finds "krisnapuram, Ambur". A token with no Latin letters/digits
-    // (e.g. typed in Tamil script) normalises to '' and would match everything,
-    // so those fall back to a plain case-insensitive substring match on the raw
-    // column. Category is optional (NULL = all).
+    // appear in the normalised location, worker name, listed trade or typed
+    // trade, in any order, so "Ambur Krishnapuram" still finds "krisnapuram,
+    // Ambur" and "painter ambur" finds painters there. A token with no Latin
+    // letters/digits (e.g. typed in Tamil script) normalises to '' and would
+    // match everything, so those fall back to a plain case-insensitive
+    // substring match on the raw columns. Category is optional (NULL = all).
+    String SEARCH_HAYSTACK = "lp.location || ' ' || lp.name || ' ' || coalesce(lp.custom_category, '') || ' ' || replace(lp.category, '_', ' ')";
     String LOCATION_SEARCH_WHERE =
             "WHERE lp.status = ANY(CAST(:statuses AS text[])) " +
             "AND (CAST(:category AS text) IS NULL OR lp.category = CAST(:category AS text)) " +
             "AND (SELECT bool_and(CASE WHEN " + NORM_OPEN + "t.tok" + NORM_CLOSE + " <> '' " +
-            "THEN " + NORM_OPEN + "lp.location" + NORM_CLOSE + " LIKE '%' || " + NORM_OPEN + "t.tok" + NORM_CLOSE + " || '%' " +
-            "ELSE lp.location ILIKE '%' || t.tok || '%' END) " +
+            "THEN " + NORM_OPEN + SEARCH_HAYSTACK + NORM_CLOSE + " LIKE '%' || " + NORM_OPEN + "t.tok" + NORM_CLOSE + " || '%' " +
+            "ELSE (" + SEARCH_HAYSTACK + ") ILIKE '%' || t.tok || '%' END) " +
             "FROM unnest(CAST(:tokens AS text[])) AS t(tok)) ";
 
     @Query(value = "SELECT * FROM labour_posts lp " + LOCATION_SEARCH_WHERE +

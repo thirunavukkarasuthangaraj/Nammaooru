@@ -199,6 +199,8 @@ class FloatingActionButtonExtended extends StatelessWidget {
       onPressed: onPressed,
       backgroundColor: backgroundColor ?? AppColors.primary,
       foregroundColor: foregroundColor ?? Colors.white,
+      // App theme forces CircleBorder on FABs; a labelled one must stay a pill.
+      shape: const StadiumBorder(),
       icon: Icon(icon),
       label: Text(
         label,

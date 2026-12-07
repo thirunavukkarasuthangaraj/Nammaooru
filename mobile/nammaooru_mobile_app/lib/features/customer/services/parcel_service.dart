@@ -3,6 +3,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/storage/secure_storage.dart';
+import 'post_image_update_api.dart';
 
 class ParcelService {
   final ApiService _apiService = ApiService();
@@ -324,6 +325,11 @@ class ParcelService {
         'message': 'An unexpected error occurred: $e',
       };
     }
+  }
+
+  /// Re-order, remove or add photos on my post. First entry of keepImageUrls is the cover.
+  Future<Map<String, dynamic>> updateImages(int postId, {required List<String> keepImageUrls, required List<String> newImagePaths}) {
+    return PostImageUpdateApi.updateImages('/parcels/$postId/images', keepImageUrls: keepImageUrls, newImagePaths: newImagePaths, tag: 'PARCEL');
   }
 
   /// Edit a post (text fields only, no image changes)

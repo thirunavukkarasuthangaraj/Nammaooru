@@ -35,6 +35,22 @@ public class LabourPost {
     @Column(nullable = false, length = 30)
     private LabourCategory category;
 
+    /** Free-text trade when {@link #category} is OTHER (e.g. "Sweet master", "Borewell operator"). */
+    @Column(name = "custom_category", length = 100)
+    private String customCategory;
+
+    /** Daily charge in rupees; workers may quote per day, per hour, or both. */
+    @Column(name = "rate_per_day", precision = 10, scale = 2)
+    private BigDecimal ratePerDay;
+
+    /** Hourly charge in rupees. */
+    @Column(name = "rate_per_hour", precision = 10, scale = 2)
+    private BigDecimal ratePerHour;
+
+    /** Extra wording about the charge: "Negotiable", "₹2000 per job", "Food included". */
+    @Column(name = "rate_info", length = 100)
+    private String rateInfo;
+
     @Column(length = 100)
     private String experience;
 
@@ -117,6 +133,7 @@ public class LabourPost {
         CCTV_TECHNICIAN,
         COMPUTER_TECHNICIAN,
         MOBILE_TECHNICIAN,
+        SWEET_MASTER,
         OTHER
     }
 

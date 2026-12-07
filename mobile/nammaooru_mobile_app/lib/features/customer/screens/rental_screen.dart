@@ -11,6 +11,8 @@ import '../../../core/services/location_service.dart';
 import '../../../shared/widgets/post_filter_bar.dart';
 import '../services/rental_service.dart';
 import '../widgets/voice_input_button.dart';
+import '../widgets/post_images_editor.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import 'create_rental_screen.dart';
 import 'rental_post_detail_screen.dart';
 
@@ -1013,126 +1015,132 @@ class _RentalScreenState extends State<RentalScreen> with SingleTickerProviderSt
   void _showEditDialog(Map<String, dynamic> post, LanguageProvider langProvider) {
     final titleController = TextEditingController(text: post['title'] ?? '');
     final descController = TextEditingController(text: post['description'] ?? '');
-    final priceController = TextEditingController(text: (post['price']?.toString() ?? '').replaceAll(RegExp(r'.0$'), ''));
+    final originalPrice = (post['price']?.toString() ?? '').replaceAll(RegExp(r'\.0$'), '');
+    final priceController = TextEditingController(text: originalPrice);
     final phoneController = TextEditingController(text: post['sellerPhone'] ?? '');
     final locationController = TextEditingController(text: post['location'] ?? '');
-    bool imageDeleted = false;
+    final originalPriceUnit = post['priceUnit']?.toString() ?? 'per_month';
+    String priceUnit = _priceUnitLabels.containsKey(originalPriceUnit) ? originalPriceUnit : 'per_month';
+    bool isSaving = false;
+    final imagesCtrl = PostImagesController.fromPost(post);
+    final postId = post['id'] is int ? post['id'] as int : int.parse(post['id'].toString());
 
-    showDialog(
+    // Same bottom-sheet layout as every other module's "Edit Post", so the
+    // photos section (cover marker, add/remove) and location suggestions match.
+    showModalBottomSheet(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(langProvider.getText('Edit Post', 'பதிவைத் திருத்து')),
-          content: SingleChildScrollView(
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(ctx).viewInsets.bottom + 16),
+          child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(langProvider.getText('Edit Post', 'பதிவைத் திருத்து'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: titleController,
-                  decoration: InputDecoration(labelText: langProvider.getText('Title', 'தலைப்பு'), suffixIcon: VoiceInputButton(controller: titleController)),
+                  decoration: InputDecoration(labelText: langProvider.getText('Title', 'தலைப்பு'), border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: titleController)),
                 ),
-                const SizedBox(height: 8),
-                if (post['imageUrl'] != null && post['imageUrl'].toString().isNotEmpty) ...[
-                  const Text('Current Image', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          post['imageUrl'].toString(),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            height: 80,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image, color: Colors.grey),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setDialogState(() => imageDeleted = true),
-                          child: Container(
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close, color: Colors.white, size: 16),
-                          ),
-                        ),
-                      ),
-                      if (imageDeleted)
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-                          child: const Center(child: Text('Image will be removed', style: TextStyle(color: Colors.white))),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
+                const SizedBox(height: 12),
+                PostImagesEditor(controller: imagesCtrl, maxImages: 3, accentColor: _rentalOrange),
+                const SizedBox(height: 12),
                 TextField(
                   controller: descController,
                   maxLines: null,
                   minLines: 3,
-                  decoration: InputDecoration(labelText: langProvider.getText('Description', 'விவரம்'), suffixIcon: VoiceInputButton(controller: descController)),
+                  decoration: InputDecoration(labelText: langProvider.getText('Description', 'விவரம்'), border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: descController)),
                 ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: priceController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: langProvider.getText('Price', 'விலை')),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: priceController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(labelText: langProvider.getText('Price', 'விலை'), border: const OutlineInputBorder(), prefixText: '₹ '),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        value: priceUnit,
+                        decoration: InputDecoration(labelText: langProvider.getText('Per', 'ஒரு'), border: const OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: 'per_hour', child: Text('Hour')),
+                          DropdownMenuItem(value: 'per_day', child: Text('Day')),
+                          DropdownMenuItem(value: 'per_month', child: Text('Month')),
+                        ],
+                        onChanged: (v) => setSheetState(() => priceUnit = v ?? priceUnit),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 TextField(
                   controller: phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(labelText: langProvider.getText('Phone', 'தொலைபேசி')),
+                  decoration: InputDecoration(labelText: langProvider.getText('Phone', 'தொலைபேசி'), border: const OutlineInputBorder()),
                 ),
-                const SizedBox(height: 8),
-                TextField(
+                const SizedBox(height: 12),
+                LocationAutocompleteField(
                   controller: locationController,
-                  decoration: InputDecoration(labelText: langProvider.getText('Location', 'இடம்')),
+                  labelText: langProvider.getText('Location', 'இடம்'),
+                  accentColor: _rentalOrange,
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: isSaving ? null : () async {
+                      setSheetState(() => isSaving = true);
+                      final updates = <String, dynamic>{};
+                      if (titleController.text != (post['title'] ?? '')) updates['title'] = titleController.text;
+                      if (descController.text != (post['description'] ?? '')) updates['description'] = descController.text;
+                      if (priceController.text != originalPrice) updates['price'] = priceController.text;
+                      if (priceUnit != originalPriceUnit) updates['priceUnit'] = priceUnit;
+                      if (phoneController.text != (post['sellerPhone'] ?? '')) updates['phone'] = phoneController.text;
+                      if (locationController.text != (post['location'] ?? '')) updates['location'] = locationController.text;
+                      final imagesChanged = imagesCtrl.hasChanges;
+                      if (updates.isEmpty && !imagesChanged) { Navigator.pop(ctx); return; }
+                      var result = <String, dynamic>{'success': true, 'message': 'Post updated successfully'};
+                      if (updates.isNotEmpty) result = await _rentalService.editPost(postId, updates);
+                      if (result['success'] == true && imagesChanged) {
+                        result = await _rentalService.updateImages(postId,
+                            keepImageUrls: imagesCtrl.keepImageUrls, newImagePaths: imagesCtrl.newImagePaths);
+                      }
+                      if (mounted) {
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(result['message'] ?? 'Done'),
+                            backgroundColor: result['success'] == true ? Colors.green : Colors.red,
+                          ),
+                        );
+                        if (result['success'] == true) _loadMyPosts();
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(backgroundColor: _rentalOrange, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    child: isSaving
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(langProvider.getText('Save Changes', 'மாற்றங்களை சேமி')),
+                  ),
                 ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(langProvider.getText('Cancel', 'ரத்து')),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.pop(context);
-                final updates = <String, dynamic>{};
-                if (titleController.text.isNotEmpty) updates['title'] = titleController.text;
-                if (descController.text.isNotEmpty) updates['description'] = descController.text;
-                if (priceController.text.isNotEmpty) updates['price'] = double.tryParse(priceController.text);
-                if (phoneController.text.isNotEmpty) updates['phone'] = phoneController.text;
-                if (locationController.text.isNotEmpty) updates['location'] = locationController.text;
-                if (imageDeleted) updates['imageUrl'] = '';
-
-                final result = await _rentalService.editPost(
-                  post['id'] is int ? post['id'] : int.parse(post['id'].toString()),
-                  updates,
-                );
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(result['message'] ?? 'Done'),
-                      backgroundColor: result['success'] == true ? Colors.green : Colors.red,
-                    ),
-                  );
-                  if (result['success'] == true) _loadMyPosts();
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: _rentalOrange, foregroundColor: Colors.white),
-              child: Text(langProvider.getText('Save', 'சேமி')),
-            ),
-          ],
         ),
       ),
     );

@@ -671,6 +671,7 @@ class _LocalShopsScreenState extends State<LocalShopsScreen> with SingleTickerPr
         label: Text(lang.getText('Post Shop', 'கடை சேர்')),
         backgroundColor: _shopColor,
         foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
       ),
       body: TabBarView(
         controller: _tabController,

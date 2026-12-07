@@ -63,6 +63,16 @@ public class LabourPostService {
                                   String experience, String location, String description,
                                   List<MultipartFile> images, String username,
                                   BigDecimal latitude, BigDecimal longitude, Long paidTokenId, boolean isBanner) throws IOException {
+        return createPost(name, phone, categoryStr, null, null, null, null, experience, location, description,
+                images, username, latitude, longitude, paidTokenId, isBanner);
+    }
+
+    @Transactional
+    public LabourPost createPost(String name, String phone, String categoryStr,
+                                  String customCategory, BigDecimal ratePerDay, BigDecimal ratePerHour, String rateInfo,
+                                  String experience, String location, String description,
+                                  List<MultipartFile> images, String username,
+                                  BigDecimal latitude, BigDecimal longitude, Long paidTokenId, boolean isBanner) throws IOException {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
@@ -111,6 +121,10 @@ public class LabourPostService {
                 .name(name)
                 .phone(phone)
                 .category(category)
+                .customCategory(cleanCustomCategory(category, customCategory))
+                .ratePerDay(cleanRate(ratePerDay))
+                .ratePerHour(cleanRate(ratePerHour))
+                .rateInfo(cleanOptional(rateInfo, 100))
                 .experience(experience)
                 .location(location)
                 .description(description)
@@ -260,6 +274,52 @@ public class LabourPostService {
             return labourPostRepository.findVisibleByCategoryAfterFeaturedFirst(visibleStatuses, category, cutoffDate, pageable);
         }
         return labourPostRepository.findVisibleByCategoryFeaturedFirst(visibleStatuses, category, pageable);
+    }
+
+    /** The typed trade only means something when the listed category is OTHER; drop it otherwise. */
+    private static String cleanCustomCategory(LabourCategory category, String customCategory) {
+        if (category != LabourCategory.OTHER) return null;
+        return cleanOptional(customCategory, 100);
+    }
+
+    private static String cleanOptional(String value, int maxLength) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) return null;
+        return trimmed.length() > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+    }
+
+    /** Zero or negative means "not quoted"; stored as null so cards hide it. */
+    private static BigDecimal cleanRate(BigDecimal rate) {
+        if (rate == null || rate.signum() <= 0) return null;
+        return rate;
+    }
+
+    private static BigDecimal parseRate(Object value) {
+        if (value == null) return null;
+        String s = value.toString().replaceAll("[^0-9.]", "");
+        if (s.isEmpty()) return null;
+        try {
+            return cleanRate(new BigDecimal(s));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static void applyCustomCategoryAndRate(LabourPost post, Map<String, Object> updates) {
+        if (updates.containsKey("customCategory")) {
+            Object v = updates.get("customCategory");
+            post.setCustomCategory(cleanCustomCategory(post.getCategory(), v != null ? v.toString() : null));
+        } else if (post.getCategory() != LabourCategory.OTHER) {
+            // Category was switched away from OTHER: the typed trade no longer applies.
+            post.setCustomCategory(null);
+        }
+        if (updates.containsKey("ratePerDay")) post.setRatePerDay(parseRate(updates.get("ratePerDay")));
+        if (updates.containsKey("ratePerHour")) post.setRatePerHour(parseRate(updates.get("ratePerHour")));
+        if (updates.containsKey("rateInfo")) {
+            Object v = updates.get("rateInfo");
+            post.setRateInfo(cleanOptional(v != null ? v.toString() : null, 100));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -469,6 +529,7 @@ public class LabourPostService {
         if (updates.containsKey("experience")) post.setExperience((String) updates.get("experience"));
         if (updates.containsKey("location")) post.setLocation((String) updates.get("location"));
         if (updates.containsKey("description")) post.setDescription((String) updates.get("description"));
+        applyCustomCategoryAndRate(post, updates);
 
         LabourPost saved = labourPostRepository.save(post);
         log.info("Labour post admin-updated: id={}", id);
@@ -486,6 +547,34 @@ public class LabourPostService {
         post.setImageUrls(postImageOrderService.toCsv(finalUrls));
         LabourPost saved = labourPostRepository.save(post);
         log.info("Labour post images admin-updated: id={}, imageCount={}", id, finalUrls.size());
+        return saved;
+    }
+
+    @Transactional
+    public LabourPost userUpdateImages(Long id, List<String> keepImageUrls, List<MultipartFile> newImages, String username) throws IOException {
+        LabourPost post = labourPostRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!post.getSellerUserId().equals(user.getId())) {
+            throw new RuntimeException("You can only edit your own posts");
+        }
+
+        if (post.getStatus() == PostStatus.DELETED || post.getStatus() == PostStatus.REJECTED) {
+            throw new RuntimeException("Deleted or rejected posts cannot be edited");
+        }
+
+        List<String> finalUrls = postImageOrderService.resolveOrderedImages(
+                post.getImageUrls(), keepImageUrls, newImages, "labours");
+        post.setImageUrls(postImageOrderService.toCsv(finalUrls));
+
+        post.setStatus(postModerationPolicy.editKeepsApproval("labour")
+                ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);
+
+        LabourPost saved = labourPostRepository.save(post);
+        log.info("Labour post images user-updated: id={}, userId={}, imageCount={}", id, user.getId(), finalUrls.size());
         return saved;
     }
 
@@ -517,6 +606,7 @@ public class LabourPostService {
         if (updates.containsKey("experience")) post.setExperience((String) updates.get("experience"));
         if (updates.containsKey("location")) post.setLocation((String) updates.get("location"));
         if (updates.containsKey("description")) post.setDescription((String) updates.get("description"));
+        applyCustomCategoryAndRate(post, updates);
 
         post.setStatus(postModerationPolicy.editKeepsApproval("labour")
                 ? PostStatus.APPROVED : PostStatus.PENDING_APPROVAL);

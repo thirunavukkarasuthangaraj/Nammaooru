@@ -11,6 +11,8 @@ import '../../../shared/widgets/post_filter_bar.dart';
 import '../services/womens_corner_service.dart';
 import '../widgets/renewal_payment_handler.dart';
 import '../widgets/voice_input_button.dart';
+import '../widgets/post_images_editor.dart';
+import '../../../shared/widgets/location_autocomplete_field.dart';
 import 'womens_corner_detail_screen.dart';
 import 'create_womens_corner_screen.dart';
 
@@ -811,7 +813,7 @@ class _WomensCornerScreenState extends State<WomensCornerScreen> with SingleTick
     final phoneController = TextEditingController(text: post['phone'] ?? post['sellerPhone'] ?? '');
     final locationController = TextEditingController(text: post['location'] ?? '');
     bool isSaving = false;
-    bool imageDeleted = false;
+    final imagesCtrl = PostImagesController.fromPost(post);
 
     showModalBottomSheet(
       context: context,
@@ -835,54 +837,15 @@ class _WomensCornerScreenState extends State<WomensCornerScreen> with SingleTick
                 const SizedBox(height: 12),
                 TextField(controller: titleController, decoration: InputDecoration(labelText: 'Title', border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: titleController))),
                 const SizedBox(height: 12),
-                if (post['imageUrl'] != null && post['imageUrl'].toString().isNotEmpty) ...[
-                  const Text('Current Image', style: TextStyle(fontSize: 13, color: Colors.grey)),
-                  const SizedBox(height: 6),
-                  Stack(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          post['imageUrl'].toString(),
-                          height: 120,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            height: 80,
-                            color: Colors.grey[200],
-                            child: const Icon(Icons.broken_image, color: Colors.grey),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: GestureDetector(
-                          onTap: () => setSheetState(() => imageDeleted = true),
-                          child: Container(
-                            decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
-                            padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close, color: Colors.white, size: 16),
-                          ),
-                        ),
-                      ),
-                      if (imageDeleted)
-                        Container(
-                          height: 120,
-                          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-                          child: const Center(child: Text('Image will be removed', style: TextStyle(color: Colors.white))),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                PostImagesEditor(controller: imagesCtrl, maxImages: 3, accentColor: _primaryColor),
+                const SizedBox(height: 12),
                 TextField(controller: descController, decoration: InputDecoration(labelText: 'Description', border: const OutlineInputBorder(), suffixIcon: VoiceInputButton(controller: descController)), maxLines: null, minLines: 3),
                 const SizedBox(height: 12),
                 TextField(controller: priceController, decoration: const InputDecoration(labelText: 'Price', border: OutlineInputBorder()), keyboardType: TextInputType.number),
                 const SizedBox(height: 12),
                 TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'Phone', border: OutlineInputBorder()), keyboardType: TextInputType.phone),
                 const SizedBox(height: 12),
-                TextField(controller: locationController, decoration: const InputDecoration(labelText: 'Location', border: OutlineInputBorder())),
+                LocationAutocompleteField(controller: locationController, labelText: 'Location', accentColor: _primaryColor),
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
@@ -895,9 +858,14 @@ class _WomensCornerScreenState extends State<WomensCornerScreen> with SingleTick
                       if (priceController.text != (post['price']?.toString() ?? '')) updates['price'] = priceController.text;
                       if (phoneController.text != (post['phone'] ?? post['sellerPhone'] ?? '')) updates['phone'] = phoneController.text;
                       if (locationController.text != (post['location'] ?? '')) updates['location'] = locationController.text;
-                      if (imageDeleted) updates['imageUrl'] = '';
-                      if (updates.isEmpty) { Navigator.pop(ctx); return; }
-                      final result = await _service.editPost(post['id'], updates);
+                      final imagesChanged = imagesCtrl.hasChanges;
+                      if (updates.isEmpty && !imagesChanged) { Navigator.pop(ctx); return; }
+                      var result = <String, dynamic>{'success': true, 'message': 'Post updated successfully'};
+                      if (updates.isNotEmpty) result = await _service.editPost(post['id'], updates);
+                      if (result['success'] == true && imagesChanged) {
+                        result = await _service.updateImages(post['id'],
+                            keepImageUrls: imagesCtrl.keepImageUrls, newImagePaths: imagesCtrl.newImagePaths);
+                      }
                       if (mounted) {
                         Navigator.pop(ctx);
                         ScaffoldMessenger.of(context).showSnackBar(

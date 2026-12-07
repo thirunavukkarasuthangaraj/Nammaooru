@@ -51,6 +51,11 @@ class _WomensCornerDetailScreenState extends State<WomensCornerDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'WOMENS_CORNER',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
     // Defer contact status check until after first build (so auth context is available)
     if (post['phoneLocked'] == true) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _maybeLoadContactStatus());

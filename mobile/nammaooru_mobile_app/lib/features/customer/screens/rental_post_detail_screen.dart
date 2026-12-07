@@ -61,6 +61,11 @@ class _RentalPostDetailScreenState extends State<RentalPostDetailScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    ContactViewService.logPostView(
+      postType: 'RENTAL',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
   }
 
   @override

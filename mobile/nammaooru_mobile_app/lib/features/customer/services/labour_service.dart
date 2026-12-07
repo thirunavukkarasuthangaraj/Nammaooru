@@ -3,6 +3,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/storage/secure_storage.dart';
+import 'post_image_update_api.dart';
 
 class LabourService {
   final ApiService _apiService = ApiService();
@@ -72,6 +73,10 @@ class LabourService {
     required String name,
     required String phone,
     required String category,
+    String? customCategory,
+    double? ratePerDay,
+    double? ratePerHour,
+    String? rateInfo,
     String? experience,
     String? location,
     String? description,
@@ -89,6 +94,18 @@ class LabourService {
         'phone': phone,
         'category': category,
       };
+      if (customCategory != null && customCategory.trim().isNotEmpty) {
+        formMap['customCategory'] = customCategory.trim();
+      }
+      if (ratePerDay != null && ratePerDay > 0) {
+        formMap['ratePerDay'] = ratePerDay.toString();
+      }
+      if (ratePerHour != null && ratePerHour > 0) {
+        formMap['ratePerHour'] = ratePerHour.toString();
+      }
+      if (rateInfo != null && rateInfo.trim().isNotEmpty) {
+        formMap['rateInfo'] = rateInfo.trim();
+      }
 
       if (paidTokenId != null) {
         formMap['paidTokenId'] = paidTokenId.toString();
@@ -312,6 +329,11 @@ class LabourService {
         'message': 'An unexpected error occurred: $e',
       };
     }
+  }
+
+  /// Re-order, remove or add photos on my post. First entry of keepImageUrls is the cover.
+  Future<Map<String, dynamic>> updateImages(int postId, {required List<String> keepImageUrls, required List<String> newImagePaths}) {
+    return PostImageUpdateApi.updateImages('/labours/$postId/images', keepImageUrls: keepImageUrls, newImagePaths: newImagePaths, tag: 'LABOUR');
   }
 
   /// Edit a post (text fields only, no image changes)

@@ -10,7 +10,11 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 class VoiceInputButton extends StatefulWidget {
   final TextEditingController controller;
 
-  const VoiceInputButton({super.key, required this.controller});
+  /// Called with the full field text once a final transcript has been
+  /// appended — search boxes use it to run the search without a second tap.
+  final ValueChanged<String>? onResult;
+
+  const VoiceInputButton({super.key, required this.controller, this.onResult});
 
   @override
   State<VoiceInputButton> createState() => _VoiceInputButtonState();
@@ -127,23 +131,36 @@ class _VoiceInputButtonState extends State<VoiceInputButton>
     }
   }
 
+  void _onSpeechStatus(String status) {
+    if ((status == 'notListening' || status == 'done') &&
+        mounted &&
+        _isListening) {
+      _stopListening();
+    }
+  }
+
+  void _onSpeechError(dynamic error) {
+    debugPrint('Voice input error: ${error?.errorMsg ?? error}');
+    _stopListening();
+  }
+
   Future<void> _startListening() async {
     HapticFeedback.mediumImpact();
 
     try {
+      // speech_to_text is a process-wide singleton and `initialize` only
+      // registers callbacks the FIRST time it runs. Every form has several of
+      // these buttons, so the status/error callbacks used to belong to whichever
+      // button initialised first (often one already disposed) — the recogniser
+      // stopped after the silence pause but THIS button never heard about it
+      // and stayed red until the watchdog fired. Re-point the listeners at the
+      // button that is actually recording, every time.
       final available = await _speech.initialize(
-        onStatus: (status) {
-          if ((status == 'notListening' || status == 'done') &&
-              mounted &&
-              _isListening) {
-            _stopListening();
-          }
-        },
-        onError: (error) {
-          debugPrint('Voice input error: ${error.errorMsg}');
-          _stopListening();
-        },
+        onStatus: _onSpeechStatus,
+        onError: _onSpeechError,
       );
+      _speech.statusListener = _onSpeechStatus;
+      _speech.errorListener = _onSpeechError;
 
       if (!available) {
         if (mounted) {
@@ -167,7 +184,9 @@ class _VoiceInputButtonState extends State<VoiceInputButton>
 
       await _speech.listen(
         onResult: (result) {
-          if (result.recognizedWords.isNotEmpty) {
+          // partialResults is off, so only the final transcript arrives here;
+          // guard anyway so a platform that ignores the flag can't double-append.
+          if (result.finalResult && result.recognizedWords.isNotEmpty) {
             final existing = widget.controller.text;
             widget.controller.text = existing.isNotEmpty && !existing.endsWith(' ')
                 ? '$existing ${result.recognizedWords}'
@@ -175,22 +194,26 @@ class _VoiceInputButtonState extends State<VoiceInputButton>
             widget.controller.selection = TextSelection.fromPosition(
               TextPosition(offset: widget.controller.text.length),
             );
+            widget.onResult?.call(widget.controller.text);
           }
         },
         localeId: 'ta-IN',
         listenOptions: stt.SpeechListenOptions(
-          listenMode: stt.ListenMode.confirmation,
+          listenMode: stt.ListenMode.dictation,
           cancelOnError: false,
           partialResults: false,
         ),
-        pauseFor: const Duration(seconds: 3),
-        listenFor: const Duration(seconds: 15),
+        // Tamil speakers pause mid-sentence; 3s ended the recording while the
+        // user was still thinking. Give them longer before auto-stop, and a
+        // longer overall cap for descriptions.
+        pauseFor: const Duration(seconds: 6),
+        listenFor: const Duration(seconds: 30),
       );
 
       // Watchdog: some devices never fire the 'done' status callback,
       // leaving the button red forever — force-stop past the cap.
       _listenTimeout?.cancel();
-      _listenTimeout = Timer(const Duration(seconds: 17), () {
+      _listenTimeout = Timer(const Duration(seconds: 32), () {
         if (_isListening) _stopListening();
       });
     } catch (e) {

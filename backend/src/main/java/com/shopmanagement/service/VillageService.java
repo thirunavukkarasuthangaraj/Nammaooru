@@ -23,7 +23,7 @@ public class VillageService {
     public List<Village> search(String query) {
         if (query == null || query.trim().isEmpty()) return List.of();
         return villageRepository
-                .findByIsActiveTrueAndNameContainingIgnoreCaseOrderByDisplayOrderAscNameAsc(query.trim())
+                .searchActive(query.trim())
                 .stream().limit(8).toList();
     }
 

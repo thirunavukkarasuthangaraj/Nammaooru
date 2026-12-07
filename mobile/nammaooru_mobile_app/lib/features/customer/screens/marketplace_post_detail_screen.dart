@@ -25,6 +25,16 @@ class _MarketplacePostDetailScreenState extends State<MarketplacePostDetailScree
 
   Map<String, dynamic> get post => widget.post;
 
+  @override
+  void initState() {
+    super.initState();
+    ContactViewService.logPostView(
+      postType: 'MARKETPLACE',
+      postId: post['id'] ?? 0,
+      postTitle: (post['title'] ?? post['name'] ?? '').toString(),
+    );
+  }
+
   String _getImageUrl() {
     final imageUrl = post['imageUrl'];
     if (imageUrl != null && imageUrl.toString().isNotEmpty) {

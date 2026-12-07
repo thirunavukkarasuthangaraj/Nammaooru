@@ -35,6 +35,10 @@ public class LabourPostController {
             @RequestParam("name") String name,
             @RequestParam("phone") String phone,
             @RequestParam("category") String category,
+            @RequestParam(value = "customCategory", required = false) String customCategory,
+            @RequestParam(value = "ratePerDay", required = false) BigDecimal ratePerDay,
+            @RequestParam(value = "ratePerHour", required = false) BigDecimal ratePerHour,
+            @RequestParam(value = "rateInfo", required = false) String rateInfo,
             @RequestParam(value = "experience", required = false) String experience,
             @RequestParam(value = "location", required = false) String location,
             @RequestParam(value = "description", required = false) String description,
@@ -46,7 +50,7 @@ public class LabourPostController {
         try {
             String username = getCurrentUsername();
             LabourPost post = labourPostService.createPost(
-                    name, phone, category, experience, location, description, images, username,
+                    name, phone, category, customCategory, ratePerDay, ratePerHour, rateInfo, experience, location, description, images, username,
                     latitude, longitude, paidTokenId, isBanner);
             return ResponseUtil.created(post, "Labour listing submitted successfully");
         } catch (Exception e) {
@@ -319,6 +323,25 @@ public class LabourPostController {
             return ResponseUtil.success(post, "Post renewed successfully");
         } catch (Exception e) {
             log.error("Error renewing labour post", e);
+            return ResponseUtil.error(e.getMessage());
+        }
+    }
+
+    @PutMapping(value = "/{id}/images", consumes = "multipart/form-data")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<LabourPost>> userUpdateImages(
+            @PathVariable Long id,
+            @RequestParam(value = "keepImageUrls", required = false) String keepImageUrls,
+            @RequestParam(value = "images", required = false) List<MultipartFile> images) {
+        try {
+            String username = getCurrentUsername();
+            List<String> keep = (keepImageUrls != null && !keepImageUrls.isBlank())
+                    ? java.util.Arrays.stream(keepImageUrls.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                    : List.of();
+            LabourPost post = labourPostService.userUpdateImages(id, keep, images, username);
+            return ResponseUtil.success(post, "Photos updated successfully. It will be reviewed again.");
+        } catch (Exception e) {
+            log.error("Error updating labour post images by owner", e);
             return ResponseUtil.error(e.getMessage());
         }
     }
