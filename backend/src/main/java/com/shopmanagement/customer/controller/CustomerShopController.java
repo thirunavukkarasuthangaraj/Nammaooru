@@ -35,6 +35,7 @@ public class CustomerShopController {
     private final ShopProductService shopProductService;
     private final ProductCategoryRepository categoryRepository;
     private final ShopPaymentCollectService shopPaymentCollectService;
+    private final com.shopmanagement.shop.service.ShopVisitService shopVisitService;
 
     @GetMapping("/shops")
     public ResponseEntity<ApiResponse<Page<ShopResponse>>> getAllShops(
@@ -69,6 +70,23 @@ public class CustomerShopController {
 
         ShopResponse shop = shopService.getShopById(shopId);
         return ResponseEntity.ok(ApiResponse.success(shop, "Shop details fetched successfully"));
+    }
+
+    /**
+     * The app calls this each time a customer opens a shop, so the admin and the shop
+     * owner can see who visited. Never fails the caller: a lost history row must not
+     * stop a customer opening a shop.
+     */
+    @PostMapping("/shops/{shopId}/visit")
+    public ResponseEntity<ApiResponse<Void>> recordShopVisit(
+            @PathVariable Long shopId,
+            @RequestParam(defaultValue = "false") boolean website) {
+        try {
+            shopVisitService.recordVisit(shopId, website);
+        } catch (Exception e) {
+            log.warn("Could not record visit to shop {}: {}", shopId, e.getMessage());
+        }
+        return ResponseEntity.ok(ApiResponse.success(null, "Visit recorded"));
     }
 
     @GetMapping("/shops/{shopId}/products")

@@ -39,6 +39,7 @@ public class ShopController {
 
     private final ShopService shopService;
     private final OrderService orderService;
+    private final com.shopmanagement.shop.service.ShopVisitService shopVisitService;
 
     @PostMapping
     // @PreAuthorize("hasRole('ADMIN') or hasRole('SHOP_OWNER')") // TEMPORARY: Commented out for testing
@@ -221,6 +222,45 @@ public class ShopController {
             log.error("Error getting shop for user {}: {}", username, e.getMessage());
             return ResponseUtil.error("Failed to get shop: " + e.getMessage());
         }
+    }
+
+    /** Admin: who opened this shop in the app, newest first, with totals. */
+    @GetMapping("/{id}/visits")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getShopVisits(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseUtil.success(shopVisitService.getHistory(id, page, size), "Shop visits retrieved successfully");
+    }
+
+    /**
+     * Shop owner: the same history for their own shop. The shop is resolved from the
+     * login rather than taken from the request, so an owner can never read another
+     * shop's visitors, and phone numbers are masked because these are our customers'
+     * numbers, not the shop's.
+     */
+    @GetMapping("/my-shop/visits")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMyShopVisits(
+            Authentication authentication,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        ShopResponse shop = shopService.getShopByOwnerUsername(authentication.getName());
+        if (shop == null) {
+            return ResponseUtil.notFound("No shop found for this user");
+        }
+        Map<String, Object> history = shopVisitService.getHistory(shop.getId(), page, size);
+        @SuppressWarnings("unchecked")
+        List<com.shopmanagement.shop.entity.ShopVisit> visits =
+                (List<com.shopmanagement.shop.entity.ShopVisit>) history.get("visits");
+        visits.forEach(v -> {
+            String phone = v.getVisitorPhone();
+            if (phone != null && phone.length() > 4) {
+                v.setVisitorPhone("XXXXXX" + phone.substring(phone.length() - 4));
+            }
+        });
+        return ResponseUtil.success(history, "Shop visits retrieved successfully");
     }
 
     @GetMapping("/approvals")

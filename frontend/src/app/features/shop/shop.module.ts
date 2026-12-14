@@ -43,6 +43,8 @@ import { SimpleDocumentUploadComponent } from './components/simple-document-uplo
 import { ShopApprovalComponent } from './components/shop-approval/shop-approval.component';
 import { ShopApprovalsListComponent } from './components/shop-approvals-list/shop-approvals-list.component';
 
+import { ShopVisitHistoryComponent } from '../../shared/components/shop-visit-history/shop-visit-history.component';
+
 @NgModule({
   declarations: [
     ShopListComponent,
@@ -60,6 +62,7 @@ import { ShopApprovalsListComponent } from './components/shop-approvals-list/sho
   ],
   imports: [
     CommonModule,
+    ShopVisitHistoryComponent,
     ShopRoutingModule,
     ReactiveFormsModule,
     FormsModule,

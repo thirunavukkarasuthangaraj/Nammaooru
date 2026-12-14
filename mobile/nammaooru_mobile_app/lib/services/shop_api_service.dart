@@ -221,6 +221,21 @@ class ShopApiService {
     }
   }
 
+  /// Tells the server a customer opened this shop, for the visit history the
+  /// admin and shop owner see. Never throws: a lost history row must not get
+  /// in the way of opening a shop.
+  Future<void> recordShopVisit(int shopId, {required bool website}) async {
+    try {
+      await _apiService.post(
+        '/customer/shops/$shopId/visit',
+        queryParams: {'website': website.toString()},
+        includeAuth: true,
+      );
+    } catch (e) {
+      Logger.e('Failed to record shop visit', 'SHOP', e);
+    }
+  }
+
   // Get Shop by Shop ID
   Future<Map<String, dynamic>> getShopByShopId(String shopId) async {
     try {

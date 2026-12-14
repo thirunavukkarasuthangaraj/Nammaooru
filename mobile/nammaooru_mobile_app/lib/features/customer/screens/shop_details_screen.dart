@@ -99,6 +99,9 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
   void initState() {
     super.initState();
     _shop = widget.shop;
+    // Opened from a list we already know which kind of shop this is; opened
+    // by id alone (offer, notification) it is recorded once the details load.
+    if (_shop != null) _recordVisit();
     // A shop listed as a link to its own website has no catalogue with us, so
     // none of the product, category or offer calls below apply.
     if (shopWebsiteUrl(_shop) != null) return;
@@ -274,6 +277,19 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     }
   }
 
+  bool _visitRecorded = false;
+
+  /// One history row per time this screen is opened, marked with whether the
+  /// customer was sent to the shop's own website.
+  void _recordVisit() {
+    if (_visitRecorded) return;
+    _visitRecorded = true;
+    _shopApi.recordShopVisit(
+      widget.shopId,
+      website: shopWebsiteUrl(_shop) != null,
+    );
+  }
+
   Future<void> _loadShopDetails() async {
     if (_shop != null) {
       // Update cart provider with shop's free delivery threshold
@@ -296,6 +312,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
           _shop = response['data'];
           _isLoadingShop = false;
         });
+        _recordVisit();
         // Update cart provider with shop's free delivery threshold
         _updateCartFreeDelivery(_shop);
       }

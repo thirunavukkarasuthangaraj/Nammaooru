@@ -314,6 +314,8 @@ import * as L from 'leaflet';
           </div>
         </div>
       </div>
+
+      <app-shop-visit-history [ownShop]="true"></app-shop-visit-history>
     </div>
   `,
   styles: [`

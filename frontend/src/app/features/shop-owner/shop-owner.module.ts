@@ -72,6 +72,8 @@ import { BillSettingsComponent } from './components/bill-settings/bill-settings.
 import { PaymentsComponent } from './components/payments/payments.component';
 import { DailyUpdatesComponent } from './components/daily-updates/daily-updates.component';
 
+import { ShopVisitHistoryComponent } from '../../shared/components/shop-visit-history/shop-visit-history.component';
+
 @NgModule({
   declarations: [
     ShopOwnerDashboardComponent,
@@ -114,6 +116,7 @@ import { DailyUpdatesComponent } from './components/daily-updates/daily-updates.
   ],
   imports: [
     CommonModule,
+    ShopVisitHistoryComponent,
     ScrollingModule,
     ReactiveFormsModule,
     FormsModule,

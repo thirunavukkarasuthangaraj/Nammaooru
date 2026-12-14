@@ -225,6 +225,8 @@ import { ShopService } from '../../../../core/services/shop.service';
           </button>
         </div>
       </form>
+
+      <app-shop-visit-history *ngIf="isEdit && shopId" [shopId]="shopId"></app-shop-visit-history>
     </div>
   `,
   styles: [`

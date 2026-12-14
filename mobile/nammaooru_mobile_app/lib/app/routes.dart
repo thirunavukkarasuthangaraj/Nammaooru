@@ -374,8 +374,16 @@ class _CustomerShellState extends State<CustomerShell> {
             bottomNavigationBar: showBottomNav
               ? ValueListenableBuilder<int>(
                   valueListenable: AppRouter.bottomNavHiddenBy,
-                  builder: (_, hiddenBy, bar) =>
-                      hiddenBy > 0 ? const SizedBox.shrink() : bar!,
+                  // The bar normally keeps the page clear of the phone's own
+                  // back/home buttons. With it hidden, an empty strip of that
+                  // height has to stay, or the bottom of the page (a website's
+                  // Check Out button) ends up underneath those buttons.
+                  builder: (ctx, hiddenBy, bar) => hiddenBy > 0
+                      ? Container(
+                          color: Colors.white,
+                          height: MediaQuery.of(ctx).padding.bottom,
+                        )
+                      : bar!,
                   child: BottomNavigationBar(
                   currentIndex: selectedIndex,
                   onTap: (index) {
