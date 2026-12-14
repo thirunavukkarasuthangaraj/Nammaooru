@@ -41,9 +41,14 @@ public interface ShopRepository extends JpaRepository<Shop, Long>, JpaSpecificat
            "LOWER(s.city) LIKE LOWER(CONCAT('%', :searchTerm, '%'))")
     Page<Shop> searchShops(@Param("searchTerm") String searchTerm, Pageable pageable);
 
+    // A shop is listed wherever it says it delivers: the only distance test is the
+    // shop's own delivery_radius. The caller's radius used to be a second cap (the app
+    // sends 50 km for the shop list and 10 km for Home), which hid a shop from a
+    // customer 60 km away even after its owner set a 300 km radius. It is still
+    // accepted so installed apps keep working, but no longer narrows the result.
     @Query(value = "SELECT * FROM shops s WHERE s.latitude IS NOT NULL AND s.longitude IS NOT NULL " +
            "AND s.is_active = true AND s.status = 'APPROVED' AND s.payment_blocked = false AND s.mobile_app_enabled = true " +
-           "AND (6371 * acos(cos(radians(:lat)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(s.latitude)))) <= :radiusInKm " +
+           "AND :radiusInKm >= 0 " +
            "AND (6371 * acos(cos(radians(:lat)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(s.latitude)))) <= COALESCE(NULLIF(s.delivery_radius, 0), 5.0) " +
            "ORDER BY (6371 * acos(cos(radians(:lat)) * cos(radians(s.latitude)) * cos(radians(s.longitude) - radians(:lng)) + sin(radians(:lat)) * sin(radians(s.latitude)))) ASC",
            nativeQuery = true)
