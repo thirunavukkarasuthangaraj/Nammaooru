@@ -36,6 +36,7 @@ public interface ShopMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "images", ignore = true)
     @Mapping(target = "documents", ignore = true)
+    @Mapping(target = "websiteUrl", ignore = true)
     @Mapping(source = "businessType", target = "businessType")
     Shop toEntity(ShopCreateRequest request);
 

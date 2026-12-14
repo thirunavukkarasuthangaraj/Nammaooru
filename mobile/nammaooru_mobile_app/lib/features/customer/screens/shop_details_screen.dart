@@ -22,6 +22,7 @@ import '../services/combo_service.dart';
 import '../widgets/combo_banner_widget.dart';
 import 'cart_screen.dart';
 import 'shop_products_screen.dart';
+import 'shop_website_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -98,6 +99,9 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
   void initState() {
     super.initState();
     _shop = widget.shop;
+    // A shop listed as a link to its own website has no catalogue with us, so
+    // none of the product, category or offer calls below apply.
+    if (shopWebsiteUrl(_shop) != null) return;
     _loadShopDetails();
     _loadCategories();
     _loadProducts();
@@ -537,7 +541,11 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     int attempts = 0;
     Timer.periodic(const Duration(milliseconds: 800), (timer) {
       attempts++;
-      if (!mounted || _shopShowcaseCtx == null) {
+      // A shop opened without its details (offer, notification) can turn out
+      // to be a website shop once they load; the tour's widgets are gone then.
+      if (!mounted ||
+          _shopShowcaseCtx == null ||
+          shopWebsiteUrl(_shop) != null) {
         timer.cancel();
         return;
       }
@@ -563,6 +571,17 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
+    // Every way into a shop (list, home, offers, notifications, deep links)
+    // lands here, so this one check sends all of them to the shop's own
+    // website when it has one.
+    final websiteUrl = shopWebsiteUrl(_shop);
+    if (websiteUrl != null) {
+      return ShopWebsiteScreen(
+        url: websiteUrl,
+        shopName: _shop?['name']?.toString() ?? 'Shop',
+      );
+    }
 
     return ShowCaseWidget(
       builder: (showcaseCtx) {

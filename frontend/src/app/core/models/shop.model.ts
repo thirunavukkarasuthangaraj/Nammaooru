@@ -31,6 +31,8 @@ export interface Shop {
   fssaiCertificateNumber?: string;
   groceryLicenseNumber?: string;
   upiId?: string;
+  /** The shop's own website; when set the customer app opens it instead of our product screens. */
+  websiteUrl?: string;
   status: ShopStatus;
   isActive: boolean;
   mobileAppEnabled?: boolean;
@@ -110,6 +112,8 @@ export interface ShopUpdateRequest {
   fssaiCertificateNumber?: string;
   groceryLicenseNumber?: string;
   upiId?: string;
+  /** Empty string removes the link. */
+  websiteUrl?: string;
   status?: ShopStatus;
   isActive?: boolean;
   isVerified?: boolean;

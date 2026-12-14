@@ -55,6 +55,9 @@ public class ShopResponse {
     private String panNumber;
     private String upiId;
 
+    /** The shop's own website; when set the customer app opens it instead of our product screens. */
+    private String websiteUrl;
+
     private String status;
     private Boolean isActive;
     private Boolean mobileAppEnabled;

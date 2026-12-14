@@ -302,8 +302,21 @@ public class ShopService {
         Shop shop = shopRepository.findById(id)
                 .orElseThrow(() -> new ShopNotFoundException("Shop not found with id: " + id));
 
+        String previousWebsiteUrl = shop.getWebsiteUrl();
+
         shopMapper.updateEntityFromRequest(request, shop);
         shop.setUpdatedBy(getCurrentUsername());
+
+        // The website link sends customers to a page we do not control, so a shop owner
+        // saving their own profile must not be able to set or change it.
+        if (!isCurrentUserAdmin()) {
+            shop.setWebsiteUrl(previousWebsiteUrl);
+        } else if (shop.getWebsiteUrl() != null && shop.getWebsiteUrl().isBlank()) {
+            // The mapper skips nulls, so an empty string is how the admin form clears the link.
+            shop.setWebsiteUrl(null);
+        } else if (shop.getWebsiteUrl() != null) {
+            shop.setWebsiteUrl(shop.getWebsiteUrl().trim());
+        }
         
         if (request.getName() != null && !request.getName().equals(shop.getName()) && request.getCity() != null) {
             String newSlug = generateUniqueSlug(request.getName(), request.getCity());
@@ -668,6 +681,16 @@ public class ShopService {
     private String getCurrentUsername() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         return authentication != null ? authentication.getName() : "system";
+    }
+
+    private boolean isCurrentUserAdmin() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            return false;
+        }
+        return authentication.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .anyMatch(a -> a.equals("ROLE_SUPER_ADMIN") || a.equals("ROLE_ADMIN"));
     }
 
     // Statistics methods

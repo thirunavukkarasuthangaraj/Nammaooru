@@ -204,6 +204,16 @@ public class Shop {
     @Column(name = "bill_settings_json", columnDefinition = "TEXT")
     private String billSettingsJson;
 
+    /**
+     * The shop's own website or web store. When set, the customer app opens this page
+     * inside the app instead of our product screens, so a shop that already sells online
+     * can be listed without re-entering its catalogue. Only an admin may set it, because
+     * it sends customers to a page we do not control.
+     */
+    @Size(max = 500)
+    @Column(name = "website_url", length = 500)
+    private String websiteUrl;
+
     // Status and Flags
     @Enumerated(EnumType.STRING)
     @Builder.Default

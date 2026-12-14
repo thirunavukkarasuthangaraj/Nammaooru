@@ -56,6 +56,15 @@ import { ShopService } from '../../../../core/services/shop.service';
                   Business name is required
                 </mat-error>
               </mat-form-field>
+
+              <mat-form-field class="full-width" *ngIf="isEdit">
+                <mat-label>Shop's own website (optional)</mat-label>
+                <input matInput formControlName="websiteUrl" placeholder="https://www.example.com">
+                <mat-hint>If filled, tapping this shop in the mobile app opens this website instead of our product list. Leave empty for a normal shop.</mat-hint>
+                <mat-error *ngIf="shopForm.get('websiteUrl')?.hasError('pattern')">
+                  Link must start with https://
+                </mat-error>
+              </mat-form-field>
             </div>
           </mat-card-content>
         </mat-card>
@@ -302,6 +311,7 @@ export class ShopFormComponent implements OnInit {
     return this.fb.group({
       name: ['', Validators.required],
       description: [''],
+      websiteUrl: ['', Validators.pattern(/^https:\/\/\S+$/)],
       businessName: ['', Validators.required],
       businessType: ['', Validators.required],
       ownerName: ['', Validators.required],

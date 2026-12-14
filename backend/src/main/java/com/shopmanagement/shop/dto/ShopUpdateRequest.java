@@ -108,6 +108,15 @@ public class ShopUpdateRequest {
     @Size(max = 100, message = "UPI ID cannot exceed 100 characters")
     private String upiId;
 
+    /**
+     * The shop's own website, opened inside the customer app. Send an empty string to
+     * remove it. https only: the page is shown to customers inside our app, and Android
+     * and iOS both refuse plain http in a web view.
+     */
+    @Size(max = 500, message = "Website link cannot exceed 500 characters")
+    @Pattern(regexp = "^$|^https://\\S+$", message = "Website link must start with https://")
+    private String websiteUrl;
+
     @Pattern(regexp = "PENDING|APPROVED|REJECTED|SUSPENDED", message = "Status must be PENDING, APPROVED, REJECTED, or SUSPENDED")
     private String status;
 
