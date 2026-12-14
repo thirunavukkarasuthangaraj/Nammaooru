@@ -303,6 +303,7 @@ public class ShopService {
                 .orElseThrow(() -> new ShopNotFoundException("Shop not found with id: " + id));
 
         String previousWebsiteUrl = shop.getWebsiteUrl();
+        Boolean previousWebsiteEnabled = shop.getWebsiteEnabled();
 
         shopMapper.updateEntityFromRequest(request, shop);
         shop.setUpdatedBy(getCurrentUsername());
@@ -311,6 +312,7 @@ public class ShopService {
         // saving their own profile must not be able to set or change it.
         if (!isCurrentUserAdmin()) {
             shop.setWebsiteUrl(previousWebsiteUrl);
+            shop.setWebsiteEnabled(previousWebsiteEnabled);
         } else if (shop.getWebsiteUrl() != null && shop.getWebsiteUrl().isBlank()) {
             // The mapper skips nulls, so an empty string is how the admin form clears the link.
             shop.setWebsiteUrl(null);

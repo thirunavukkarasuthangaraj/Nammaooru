@@ -58,6 +58,9 @@ public class ShopResponse {
     /** The shop's own website; when set the customer app opens it instead of our product screens. */
     private String websiteUrl;
 
+    /** The app opens {@link #websiteUrl} only when this is true. */
+    private Boolean websiteEnabled;
+
     private String status;
     private Boolean isActive;
     private Boolean mobileAppEnabled;

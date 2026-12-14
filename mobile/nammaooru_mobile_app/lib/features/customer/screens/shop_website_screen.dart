@@ -7,6 +7,8 @@ import '../../../core/theme/village_theme.dart';
 /// product screens. Only https is accepted: both platforms refuse plain http
 /// in a web view, and anything else is not a page we can show.
 String? shopWebsiteUrl(Map<String, dynamic>? shop) {
+  // The admin's on/off switch: a saved link alone does not open the website.
+  if (shop?['websiteEnabled'] != true) return null;
   final raw = shop?['websiteUrl']?.toString().trim() ?? '';
   if (raw.isEmpty) return null;
   final uri = Uri.tryParse(raw);

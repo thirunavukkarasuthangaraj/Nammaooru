@@ -33,6 +33,8 @@ export interface Shop {
   upiId?: string;
   /** The shop's own website; when set the customer app opens it instead of our product screens. */
   websiteUrl?: string;
+  /** The app opens websiteUrl only when this is true. */
+  websiteEnabled?: boolean;
   status: ShopStatus;
   isActive: boolean;
   mobileAppEnabled?: boolean;
@@ -114,6 +116,7 @@ export interface ShopUpdateRequest {
   upiId?: string;
   /** Empty string removes the link. */
   websiteUrl?: string;
+  websiteEnabled?: boolean;
   status?: ShopStatus;
   isActive?: boolean;
   isVerified?: boolean;

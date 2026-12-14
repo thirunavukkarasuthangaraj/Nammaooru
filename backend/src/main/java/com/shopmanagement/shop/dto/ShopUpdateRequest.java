@@ -117,6 +117,9 @@ public class ShopUpdateRequest {
     @Pattern(regexp = "^$|^https://\\S+$", message = "Website link must start with https://")
     private String websiteUrl;
 
+    /** Turns opening the website on or off without touching the saved link. */
+    private Boolean websiteEnabled;
+
     @Pattern(regexp = "PENDING|APPROVED|REJECTED|SUSPENDED", message = "Status must be PENDING, APPROVED, REJECTED, or SUSPENDED")
     private String status;
 

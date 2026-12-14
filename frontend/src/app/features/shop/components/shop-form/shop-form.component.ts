@@ -57,10 +57,16 @@ import { ShopService } from '../../../../core/services/shop.service';
                 </mat-error>
               </mat-form-field>
 
+              <div class="full-width" *ngIf="isEdit">
+                <mat-slide-toggle formControlName="websiteEnabled" color="primary">
+                  Open shop's own website in the mobile app
+                </mat-slide-toggle>
+              </div>
+
               <mat-form-field class="full-width" *ngIf="isEdit">
-                <mat-label>Shop's own website (optional)</mat-label>
+                <mat-label>Shop's own website</mat-label>
                 <input matInput formControlName="websiteUrl" placeholder="https://www.example.com">
-                <mat-hint>If filled, tapping this shop in the mobile app opens this website instead of our product list. Leave empty for a normal shop.</mat-hint>
+                <mat-hint>The website opens only when the switch above is ON and this link is filled. Otherwise the shop shows our normal product list.</mat-hint>
                 <mat-error *ngIf="shopForm.get('websiteUrl')?.hasError('pattern')">
                   Link must start with https://
                 </mat-error>
@@ -312,6 +318,7 @@ export class ShopFormComponent implements OnInit {
       name: ['', Validators.required],
       description: [''],
       websiteUrl: ['', Validators.pattern(/^https:\/\/\S+$/)],
+      websiteEnabled: [false],
       businessName: ['', Validators.required],
       businessType: ['', Validators.required],
       ownerName: ['', Validators.required],

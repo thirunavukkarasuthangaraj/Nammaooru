@@ -214,6 +214,15 @@ public class Shop {
     @Column(name = "website_url", length = 500)
     private String websiteUrl;
 
+    /**
+     * Switch for {@link #websiteUrl}. The app opens the website only when this is true
+     * and a link is saved, so the link can be kept while the shop is switched back to
+     * our own product screens.
+     */
+    @Builder.Default
+    @Column(name = "website_enabled", nullable = false)
+    private Boolean websiteEnabled = false;
+
     // Status and Flags
     @Enumerated(EnumType.STRING)
     @Builder.Default
