@@ -104,11 +104,6 @@ class _ShopWebsiteScreenState extends State<ShopWebsiteScreen> {
     );
   }
 
-  Future<void> _openInBrowser() async {
-    final current = await _controller.currentUrl();
-    await _openOutside(Uri.parse(current ?? widget.url));
-  }
-
   Future<void> _retry() async {
     setState(() {
       _failed = false;
@@ -172,11 +167,8 @@ class _ShopWebsiteScreenState extends State<ShopWebsiteScreen> {
               tooltip: 'Reload',
               onPressed: _retry,
             ),
-            IconButton(
-              icon: const Icon(Icons.open_in_browser),
-              tooltip: 'Open in browser',
-              onPressed: _openInBrowser,
-            ),
+            // Deliberately no "open in browser": it takes the customer out of
+            // the app with no way back to it.
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(3),
@@ -221,10 +213,6 @@ class _ShopWebsiteScreenState extends State<ShopWebsiteScreen> {
               onPressed: _retry,
               icon: const Icon(Icons.refresh),
               label: const Text('Try again'),
-            ),
-            TextButton(
-              onPressed: _openInBrowser,
-              child: const Text('Open in browser'),
             ),
           ],
         ),
