@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../../app/routes.dart';
 import '../../../core/theme/village_theme.dart';
 
 /// The shop's own website link, or null when the shop sells through our
@@ -38,8 +39,20 @@ class _ShopWebsiteScreenState extends State<ShopWebsiteScreen> {
   bool _failed = false;
 
   @override
+  void dispose() {
+    // Deferred like the increment below: the bar's listener rebuilds, which is
+    // not allowed while this screen is being torn down.
+    Future.microtask(() => AppRouter.bottomNavHiddenBy.value--);
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    // Our Home / Cart / Orders / Profile bar must not sit under the shop's own
+    // site - customers take our Cart for the site's cart. Deferred because the
+    // bar's listener rebuilds, which is not allowed during this build.
+    Future.microtask(() => AppRouter.bottomNavHiddenBy.value++);
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(

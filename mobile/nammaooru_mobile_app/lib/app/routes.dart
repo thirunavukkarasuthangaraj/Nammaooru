@@ -68,6 +68,13 @@ class AppRouter {
   static final RouteObserver<ModalRoute<void>> shellRouteObserver =
       RouteObserver<ModalRoute<void>>();
 
+  /// How many screens currently on show need the customer bottom bar hidden.
+  /// A shop's own website has its own cart and login, so our Home / Cart /
+  /// Orders / Profile bar underneath it reads as part of that site and sends
+  /// people to the wrong cart. A count rather than a flag so two such screens
+  /// overlapping during a transition cannot switch the bar back on early.
+  static final ValueNotifier<int> bottomNavHiddenBy = ValueNotifier<int>(0);
+
   /// Path of the Home tab. Back from any other customer screen lands here.
   static const String customerHome = '/customer/dashboard';
 
@@ -365,7 +372,11 @@ class _CustomerShellState extends State<CustomerShell> {
               child: widget.child,
             ),
             bottomNavigationBar: showBottomNav
-              ? BottomNavigationBar(
+              ? ValueListenableBuilder<int>(
+                  valueListenable: AppRouter.bottomNavHiddenBy,
+                  builder: (_, hiddenBy, bar) =>
+                      hiddenBy > 0 ? const SizedBox.shrink() : bar!,
+                  child: BottomNavigationBar(
                   currentIndex: selectedIndex,
                   onTap: (index) {
                     context.go(visibleItems[index].route);
@@ -392,6 +403,7 @@ class _CustomerShellState extends State<CustomerShell> {
                       label: item.label,
                     );
                   }).toList(),
+                  ),
                 )
               : null,
           ),
