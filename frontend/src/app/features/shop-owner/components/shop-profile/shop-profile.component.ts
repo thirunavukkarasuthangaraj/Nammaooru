@@ -967,7 +967,7 @@ export class ShopProfileComponent implements OnInit {
       groceryLicenseNumber: [''],
       latitude: [null],
       longitude: [null],
-      deliveryRadius: [5, [Validators.required, Validators.min(1), Validators.max(50)]],
+      deliveryRadius: [5, [Validators.required, Validators.min(1), Validators.max(500)]],
       minOrderAmount: [0],
       freeDeliveryAbove: [0],
       selfDeliveryEnabled: [{ value: false, disabled: true }],

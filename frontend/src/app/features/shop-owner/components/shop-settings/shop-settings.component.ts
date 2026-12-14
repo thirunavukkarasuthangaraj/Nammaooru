@@ -679,7 +679,7 @@ export class ShopSettingsComponent implements OnInit {
       gstNumber: [''],
       panNumber: [''],
       minimumOrderAmount: [0, [Validators.min(0)]],
-      deliveryRadius: [10, [Validators.min(1), Validators.max(50)]],
+      deliveryRadius: [10, [Validators.min(1), Validators.max(500)]],
       deliveryFee: [30, [Validators.min(0)]],
       freeDeliveryAbove: [500, [Validators.min(0)]]
     });
