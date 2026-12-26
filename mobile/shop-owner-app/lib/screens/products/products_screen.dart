@@ -897,6 +897,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
       'dzn': 'dozen',
       'doz': 'dozen',
       'units': 'unit',
+      'person': 'people',
+      'persons': 'people',
     };
 
     // Check if the normalized unit is in mappings
@@ -905,7 +907,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     }
 
     // Check if it's already a valid option
-    const validUnits = ['piece', 'gram', 'kg', 'liter', 'ml', 'pack', 'bottle', 'box', 'dozen', 'unit'];
+    const validUnits = ['piece', 'gram', 'kg', 'liter', 'ml', 'pack', 'bottle', 'box', 'dozen', 'unit', 'people'];
     if (validUnits.contains(normalized)) {
       return normalized;
     }
@@ -1112,6 +1114,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   DropdownMenuItem(value: 'box', child: Text('Box')),
                   DropdownMenuItem(value: 'dozen', child: Text('Dozen')),
                   DropdownMenuItem(value: 'unit', child: Text('Unit')),
+                  DropdownMenuItem(value: 'people', child: Text('People (food pack serves)')),
                 ],
                 onChanged: (value) {
                   setState(() {

@@ -21,10 +21,29 @@ import '../models/combo_model.dart';
 import '../services/combo_service.dart';
 import '../widgets/combo_banner_widget.dart';
 import 'cart_screen.dart';
+import 'food_order_screen.dart';
+import '../models/food_order_models.dart';
+import '../services/food_order_service.dart';
 import 'shop_products_screen.dart';
 import 'shop_website_screen.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+
+/// The size line under a product name: "1 kg", "500 g".
+///
+/// A food pack is sold with the unit "people" - a pack that feeds ten is size 10,
+/// unit people - and reads "Serves 10 people" rather than "10.0 people".
+String productSizeLabel(dynamic baseWeight, String baseUnit) {
+  if (baseUnit.toLowerCase().trim() == 'people') {
+    final n = double.tryParse(baseWeight.toString());
+    if (n != null && n > 0) {
+      final count = n == n.roundToDouble() ? n.toInt().toString() : n.toString();
+      return n == 1 ? 'Serves 1 person' : 'Serves $count people';
+    }
+  }
+  return '$baseWeight $baseUnit';
+}
 
 class ShopDetailsScreen extends StatefulWidget {
   final int shopId;
@@ -106,6 +125,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     // none of the product, category or offer calls below apply.
     if (shopWebsiteUrl(_shop) != null) return;
     _loadShopDetails();
+    _loadFoodMenu();
     _loadCategories();
     _loadProducts();
     _loadPromotions();
@@ -288,6 +308,18 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
       widget.shopId,
       website: shopWebsiteUrl(_shop) != null,
     );
+  }
+
+  /// The shop's bulk food menu, when it offers one. Null hides the banner.
+  FoodMenu? _foodMenu;
+
+  /// Asks whether this shop takes bulk food orders. Any failure simply leaves
+  /// the banner hidden: the shop's ordinary products must never depend on it.
+  Future<void> _loadFoodMenu() async {
+    try {
+      final menu = await FoodOrderService().getMenu(widget.shopId);
+      if (mounted && menu.hasAnything) setState(() => _foodMenu = menu);
+    } catch (_) {}
   }
 
   Future<void> _loadShopDetails() async {
@@ -1165,6 +1197,8 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
       controller: _scrollController,
       slivers: [
         if (!_isShopOpen) SliverToBoxAdapter(child: _buildShopClosedBanner()),
+        if (_offersFoodOrders)
+          SliverToBoxAdapter(child: _buildFoodOrderBanner()),
         SliverToBoxAdapter(child: _buildUnifiedOffersCarousel()),
         SliverToBoxAdapter(child: _buildCategoryGridHeader()),
         _buildCategoryGridSliver(),
@@ -1172,6 +1206,86 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
         // floating "View Cart" pill instead of sitting permanently under it.
         const SliverToBoxAdapter(child: SizedBox(height: 90)),
       ],
+    );
+  }
+
+  bool get _offersFoodOrders => _foodMenu != null;
+
+  Widget _buildFoodOrderBanner() {
+    final isTamil =
+        Provider.of<LanguageProvider>(context).currentLanguage == 'ta';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => FoodOrderScreen(
+                shopId: widget.shopId,
+                shopName: _shop?['name']?.toString() ?? 'Shop',
+                initialMenu: _foodMenu,
+              ),
+            ),
+          ),
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF14532D), Color(0xFF2E9B57)],
+              ),
+            ),
+            child: Row(
+              children: [
+                const Text('🍛', style: TextStyle(fontSize: 38)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isTamil
+                            ? 'உணவு ஆர்டர் செய்யுங்கள்'
+                            : 'Order food',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        isTamil
+                            ? '10 பேர் பேக் முதல் 500 பேர் விருந்து வரை · சைவம்'
+                            : 'Packs for 10 people to a feast for 500 · Pure veg',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12.5,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.arrow_forward_rounded,
+                      size: 18, color: Color(0xFF14532D)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -2928,7 +3042,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     final baseUnit = product['baseUnit']?.toString() ??
         product['masterProduct']?['baseUnit']?.toString() ??
         'unit';
-    final weightDisplay = '$baseWeight $baseUnit';
+    final weightDisplay = productSizeLabel(baseWeight, baseUnit);
     final imageUrl = product['primaryImageUrl']?.toString() ??
         product['masterProduct']?['primaryImageUrl']?.toString() ??
         '';
@@ -4289,7 +4403,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
     final baseUnit = product['baseUnit']?.toString() ??
         product['masterProduct']?['baseUnit']?.toString() ??
         'unit';
-    final weightDisplay = '$baseWeight $baseUnit';
+    final weightDisplay = productSizeLabel(baseWeight, baseUnit);
 
     // Get image URL from primaryImageUrl or master product images
     final imageUrl = product['primaryImageUrl']?.toString() ??
@@ -5532,7 +5646,7 @@ class _ShopDetailsScreenState extends State<ShopDetailsScreen> {
               await Future<void>.delayed(const Duration(milliseconds: 250));
               if (mounted) {
                 _showProductDetails(
-                    model, '$baseWeight $baseUnit', originalPrice);
+                    model, productSizeLabel(baseWeight, baseUnit), originalPrice);
               }
             },
             child: ClipRRect(

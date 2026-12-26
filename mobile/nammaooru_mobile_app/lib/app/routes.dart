@@ -39,6 +39,8 @@ import '../features/customer/screens/voice_assistant_screen.dart';
 import 'package:provider/provider.dart';
 import '../shared/providers/feature_config_provider.dart';
 import '../shared/providers/cart_provider.dart';
+import '../dev/food_order_preview.dart';
+import '../features/customer/screens/food_order_screen.dart';
 
 /// Closes the keyboard whenever a screen is pushed or popped so a
 /// text field's focus never carries over to the next screen
@@ -159,6 +161,17 @@ class AppRouter {
             path: '/customer/dashboard',
             builder: (context, state) => const CustomerDashboard(),
           ),
+          // Developer preview of the bulk food ordering screen. Present only
+          // when started with --dart-define=FOOD_ORDER_PREVIEW=true.
+          if (kFoodOrderPreview)
+            GoRoute(
+              path: '/customer/dev/food-order',
+              builder: (context, state) => FoodOrderScreen(
+                shopId: 0,
+                shopName: 'Vadamalai Food',
+                service: PreviewFoodOrderService(),
+              ),
+            ),
           GoRoute(
             path: '/customer/transport',
             builder: (context, state) => const WhereIsBusScreen(),

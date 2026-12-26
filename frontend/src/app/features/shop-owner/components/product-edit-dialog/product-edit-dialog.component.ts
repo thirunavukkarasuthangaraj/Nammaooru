@@ -42,7 +42,7 @@ export interface ProductEditData {
 export class ProductEditDialogComponent implements OnInit {
   editForm!: FormGroup;
   categories: string[] = [];
-  units = ['piece', 'kg', 'gram', 'liter', 'ml', 'dozen', 'pack', 'box', 'bag'];
+  units = ['piece', 'kg', 'gram', 'liter', 'ml', 'dozen', 'pack', 'box', 'bag', 'people'];
   statuses = ['ACTIVE', 'INACTIVE', 'OUT_OF_STOCK'];
   
   selectedFile: File | null = null;

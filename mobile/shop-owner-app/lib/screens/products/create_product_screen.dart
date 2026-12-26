@@ -448,6 +448,7 @@ class _CreateProductScreenState extends State<CreateProductScreen> {
                         DropdownMenuItem(value: 'piece', child: Text('Piece')),
                         DropdownMenuItem(value: 'packet', child: Text('Packet')),
                         DropdownMenuItem(value: 'dozen', child: Text('Dozen')),
+                        DropdownMenuItem(value: 'people', child: Text('People (food pack serves)')),
                       ],
                       onChanged: (value) {
                         if (value != null) {

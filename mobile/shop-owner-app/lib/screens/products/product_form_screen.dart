@@ -53,6 +53,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     'ml',
     'box',
     'dozen',
+    'people',
   ];
 
   final List<String> _images = [

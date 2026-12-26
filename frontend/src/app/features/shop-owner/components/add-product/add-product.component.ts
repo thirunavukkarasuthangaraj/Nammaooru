@@ -162,6 +162,7 @@ import { CategoryCreateDialogComponent, CategoryCreateDialogResult, syncOfflineC
                     <mat-option value="piece">Piece</mat-option>
                     <mat-option value="packet">Packet</mat-option>
                     <mat-option value="dozen">Dozen</mat-option>
+                    <mat-option value="people">People (food pack - serves)</mat-option>
                   </mat-select>
                   <mat-error *ngIf="productForm.get('unit')?.hasError('required')">
                     Unit is required

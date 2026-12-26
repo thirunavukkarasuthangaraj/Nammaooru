@@ -1,0 +1,45 @@
+{
+  "enabled": true,
+  "packNoticeHours": 6,
+  "functionNoticeHours": 72,
+  "minFunctionGuests": 50,
+  "maxDaysAhead": 60,
+  "priceTiers": [
+    { "minGuests": 100, "percentOff": 5 },
+    { "minGuests": 200, "percentOff": 10 },
+    { "minGuests": 500, "percentOff": 15 }
+  ],
+  "items": [
+    { "kind": "PACK", "name": "Sambar Sadam", "nameTamil": "சாம்பார் சாதம்", "description": "Rice cooked with dal and vegetables, with appalam", "category": "rice", "serves": 10, "price": 1000, "emoji": "🍛" },
+    { "kind": "PACK", "name": "Curd Rice", "nameTamil": "தயிர் சாதம்", "description": "Cool curd rice with pickle", "category": "rice", "serves": 10, "price": 800, "emoji": "🍚" },
+    { "kind": "PACK", "name": "Lemon Rice", "nameTamil": "எலுமிச்சை சாதம்", "description": "Tangy lemon rice with peanuts", "category": "rice", "serves": 10, "price": 800, "emoji": "🍋" },
+    { "kind": "PACK", "name": "Mushroom Rice", "nameTamil": "காளான் சாதம்", "description": "Spiced mushroom rice with raita", "category": "rice", "serves": 10, "price": 1200, "emoji": "🍄" },
+    { "kind": "PACK", "name": "Veg Biryani", "nameTamil": "வெஜ் பிரியாணி", "description": "With onion raita and brinjal gravy", "category": "rice", "serves": 10, "price": 1400, "emoji": "🥗" },
+    { "kind": "PACK", "name": "Variety Rice Mix", "nameTamil": "கலவை சாதம் மிக்ஸ்", "description": "Three rices in one pack", "category": "mix", "serves": 10, "price": 1100, "emoji": "🍱", "items": ["Sambar Sadam", "Lemon Rice", "Curd Rice", "Appalam", "Pickle"] },
+    { "kind": "PACK", "name": "Idli with Sambar", "nameTamil": "இட்லி சாம்பார்", "description": "40 idlis with sambar and two chutneys", "category": "tiffin", "serves": 10, "price": 600, "emoji": "🫓" },
+    { "kind": "PACK", "name": "Rava Kesari", "nameTamil": "ரவா கேசரி", "description": "Ghee kesari with cashew", "category": "sweet", "serves": 10, "price": 400, "emoji": "🍮" },
+
+    { "kind": "PLAN", "name": "Morning Tiffin", "nameTamil": "காலை டிபன்", "description": "For a morning function", "price": 80, "emoji": "🌅", "items": ["Idli", "Pongal", "Vadai", "Kesari", "Sambar", "Chutney", "Coffee"] },
+    { "kind": "PLAN", "name": "Mini Meals", "nameTamil": "மினி மீல்ஸ்", "description": "Simple and filling", "price": 100, "emoji": "🍛", "items": ["Rice", "Sambar", "Rasam", "Poriyal", "Appalam", "Buttermilk", "Pickle"] },
+    { "kind": "PLAN", "name": "Full Leaf Meals", "nameTamil": "வாழை இலை சாப்பாடு", "description": "Traditional banana-leaf lunch", "price": 140, "emoji": "🍃", "popular": true, "items": ["Rice", "Sambar", "Rasam", "Kootu", "2 Poriyal", "Vadai", "Payasam", "Appalam", "Curd", "Pickle", "Banana"] },
+    { "kind": "PLAN", "name": "Special Feast", "nameTamil": "சிறப்பு விருந்து", "description": "For weddings and big days", "price": 190, "emoji": "🎉", "items": ["Veg Biryani", "Rice", "Sambar", "Mor Kuzhambu", "Rasam", "Kootu", "2 Poriyal", "Vadai", "Sweet", "Payasam", "Appalam", "Curd", "Beeda"] },
+
+    { "kind": "DISH", "name": "White Rice", "nameTamil": "சாதம்", "price": 20, "emoji": "🍚" },
+    { "kind": "DISH", "name": "Mushroom Rice", "nameTamil": "காளான் சாதம்", "price": 45, "emoji": "🍄" },
+    { "kind": "DISH", "name": "Veg Biryani", "nameTamil": "வெஜ் பிரியாணி", "price": 50, "emoji": "🥗" },
+    { "kind": "DISH", "name": "Sambar", "nameTamil": "சாம்பார்", "price": 15, "emoji": "🍲" },
+    { "kind": "DISH", "name": "Rasam", "nameTamil": "ரசம்", "price": 10, "emoji": "🥣" },
+    { "kind": "DISH", "name": "Curd", "nameTamil": "தயிர்", "price": 10, "emoji": "🥛" },
+    { "kind": "DISH", "name": "Pickle", "nameTamil": "ஊறுகாய்", "price": 3, "emoji": "🥒" },
+    { "kind": "DISH", "name": "Poriyal", "nameTamil": "பொரியல்", "price": 12, "emoji": "🥬" },
+    { "kind": "DISH", "name": "Kootu", "nameTamil": "கூட்டு", "price": 12, "emoji": "🫛" },
+    { "kind": "DISH", "name": "Appalam", "nameTamil": "அப்பளம்", "price": 4, "emoji": "🫓" },
+    { "kind": "DISH", "name": "Vadai", "nameTamil": "வடை", "price": 10, "emoji": "🍩" },
+    { "kind": "DISH", "name": "Payasam", "nameTamil": "பாயசம்", "price": 12, "emoji": "🍮" },
+
+    { "kind": "ADDON", "name": "Extra sweet", "nameTamil": "கூடுதல் இனிப்பு", "price": 15, "emoji": "🍬" },
+    { "kind": "ADDON", "name": "Ice cream", "nameTamil": "ஐஸ்கிரீம்", "price": 20, "emoji": "🍨" },
+    { "kind": "ADDON", "name": "Water bottle", "nameTamil": "தண்ணீர் பாட்டில்", "price": 10, "emoji": "💧" },
+    { "kind": "ADDON", "name": "Serving staff", "nameTamil": "பரிமாறும் ஆட்கள்", "price": 12, "emoji": "🧑‍🍳" }
+  ]
+}

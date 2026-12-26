@@ -163,6 +163,7 @@ import { getImageUrl as getImageUrlUtil } from '../../../../core/utils/image-url
                     <mat-option value="meter">Meter (m)</mat-option>
                     <mat-option value="box">Box/Pack</mat-option>
                     <mat-option value="dozen">Dozen</mat-option>
+                    <mat-option value="people">People (food pack - serves)</mat-option>
                   </mat-select>
                   <mat-icon matSuffix>straighten</mat-icon>
                 </mat-form-field>
