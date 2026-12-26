@@ -53,6 +53,7 @@ import { ProductsPricingComponent } from './components/products-pricing/products
 import { BusinessSummaryComponent } from './components/business-summary/business-summary.component';
 import { BusinessHoursComponent } from './components/business-hours/business-hours.component';
 import { DeliveryHoursComponent } from './components/delivery-hours/delivery-hours.component';
+import { FoodMenuComponent } from './components/food-menu/food-menu.component';
 import { BrowseProductsComponent } from './components/browse-products/browse-products.component';
 import { PriceUpdateDialogComponent } from './components/price-update-dialog/price-update-dialog.component';
 import { StockUpdateDialogComponent } from './components/stock-update-dialog/stock-update-dialog.component';
@@ -96,6 +97,7 @@ import { ShopVisitHistoryComponent } from '../../shared/components/shop-visit-hi
     BusinessSummaryComponent,
     BusinessHoursComponent,
     DeliveryHoursComponent,
+    FoodMenuComponent,
     BrowseProductsComponent,
     PriceUpdateDialogComponent,
     StockUpdateDialogComponent,

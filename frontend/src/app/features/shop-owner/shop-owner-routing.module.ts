@@ -19,6 +19,7 @@ import { ProductsPricingComponent } from './components/products-pricing/products
 import { BusinessSummaryComponent } from './components/business-summary/business-summary.component';
 import { BusinessHoursComponent } from './components/business-hours/business-hours.component';
 import { DeliveryHoursComponent } from './components/delivery-hours/delivery-hours.component';
+import { FoodMenuComponent } from './components/food-menu/food-menu.component';
 import { BrowseProductsComponent } from './components/browse-products/browse-products.component';
 import { ComboListComponent } from './components/combo-management/combo-list.component';
 import { ShopPromoListComponent } from './components/promo-codes/shop-promo-list.component';
@@ -149,6 +150,12 @@ const routes: Routes = [
     // generate the delivery windows customers can book.
     path: 'delivery-hours',
     component: DeliveryHoursComponent
+  },
+  {
+    // Bulk food ordering: packs, function menus, head-count discount and the
+    // food orders customers have placed.
+    path: 'food-menu',
+    component: FoodMenuComponent
   },
   {
     path: 'notifications',

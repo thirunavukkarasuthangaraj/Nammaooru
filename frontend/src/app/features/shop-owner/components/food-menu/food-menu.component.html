@@ -1,0 +1,248 @@
+<div class="food-menu">
+
+  <div class="header">
+    <div>
+      <h2>Food Menu</h2>
+      <p class="subtitle">
+        Food packs and function orders. Set your items and prices here; customers see
+        them in the app under "Order food".
+      </p>
+    </div>
+  </div>
+
+  <div *ngIf="!shopId" class="empty">No shop is linked to this login.</div>
+
+  <mat-tab-group *ngIf="shopId" animationDuration="150ms">
+
+    <!-- ============================================================ Menu & prices -->
+    <mat-tab label="Menu & prices">
+      <div *ngIf="loading" class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+
+      <div *ngIf="!loading" class="tab-body">
+
+        <div class="save-bar">
+          <mat-slide-toggle color="primary" [(ngModel)]="enabled">
+            Take food orders in the app
+          </mat-slide-toggle>
+          <span class="spacer"></span>
+          <input #fileInput type="file" accept=".json,application/json" hidden (change)="importFile($event)">
+          <button mat-stroked-button (click)="fileInput.click()" [disabled]="saving">
+            <mat-icon>upload_file</mat-icon>
+            Import menu file
+          </button>
+          <button mat-raised-button color="primary" (click)="save()" [disabled]="saving">
+            <mat-spinner *ngIf="saving" diameter="18"></mat-spinner>
+            <mat-icon *ngIf="!saving">save</mat-icon>
+            Save
+          </button>
+        </div>
+
+        <mat-card *ngFor="let section of sections" class="section">
+          <div class="section-head">
+            <div>
+              <h3>{{ section.title }}</h3>
+              <p class="hint">{{ section.hint }}</p>
+            </div>
+            <button mat-stroked-button color="primary" (click)="add(section.kind)">
+              <mat-icon>add</mat-icon>
+              {{ section.addLabel }}
+            </button>
+          </div>
+
+          <p *ngIf="!rowsOf(section.kind).length" class="none">Nothing added yet.</p>
+
+          <div class="table-wrap" *ngIf="rowsOf(section.kind).length">
+            <table>
+              <thead>
+                <tr>
+                  <th class="w-emoji">Icon</th>
+                  <th>Name</th>
+                  <th>Tamil name</th>
+                  <th *ngIf="section.kind === 'PACK'" class="w-cat">Type</th>
+                  <th *ngIf="section.kind === 'PACK'" class="w-num">Serves</th>
+                  <th class="w-price">{{ section.priceLabel }}</th>
+                  <th *ngIf="section.kind === 'PACK' || section.kind === 'PLAN'">Short description</th>
+                  <th *ngIf="section.kind === 'PACK' || section.kind === 'PLAN'">Included dishes (comma separated)</th>
+                  <th *ngIf="section.kind === 'PLAN'" class="w-pop">Most ordered</th>
+                  <th>Photo link</th>
+                  <th class="w-del"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let row of rowsOf(section.kind)">
+                  <td><input class="emoji" [(ngModel)]="row.emoji" maxlength="8" placeholder="🍛"></td>
+                  <td><input [(ngModel)]="row.name" maxlength="150" placeholder="Sambar Sadam"></td>
+                  <td><input [(ngModel)]="row.nameTamil" maxlength="150" placeholder="சாம்பார் சாதம்"></td>
+                  <td *ngIf="section.kind === 'PACK'">
+                    <select [(ngModel)]="row.category">
+                      <option *ngFor="let c of packCategories" [value]="c.value">{{ c.label }}</option>
+                    </select>
+                  </td>
+                  <td *ngIf="section.kind === 'PACK'">
+                    <input type="number" min="1" [(ngModel)]="row.serves">
+                  </td>
+                  <td>
+                    <input type="number" min="0" [(ngModel)]="row.price">
+                    <span *ngIf="section.kind === 'PACK' && perPerson(row) !== null" class="per-person">
+                      ₹{{ perPerson(row) }} per person
+                    </span>
+                  </td>
+                  <td *ngIf="section.kind === 'PACK' || section.kind === 'PLAN'">
+                    <input [(ngModel)]="row.description" maxlength="500">
+                  </td>
+                  <td *ngIf="section.kind === 'PACK' || section.kind === 'PLAN'">
+                    <input [(ngModel)]="row.itemsText" placeholder="Rice, Sambar, Rasam">
+                  </td>
+                  <td *ngIf="section.kind === 'PLAN'" class="center">
+                    <input type="checkbox" [(ngModel)]="row.popular">
+                  </td>
+                  <td><input [(ngModel)]="row.imageUrl" maxlength="500" placeholder="https://..."></td>
+                  <td>
+                    <button mat-icon-button (click)="remove(row)" matTooltip="Remove">
+                      <mat-icon>delete_outline</mat-icon>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </mat-card>
+
+        <mat-card class="section">
+          <div class="section-head">
+            <div>
+              <h3>Head-count discount</h3>
+              <p class="hint">
+                For function orders: more guests, lower price per guest. Example: from
+                100 guests, 5% off.
+              </p>
+            </div>
+            <button mat-stroked-button color="primary" (click)="addTier()">
+              <mat-icon>add</mat-icon>
+              Add step
+            </button>
+          </div>
+          <p *ngIf="!tiers.length" class="none">No discount. Every guest pays the same price.</p>
+          <div class="tier" *ngFor="let tier of tiers">
+            <span>From</span>
+            <input type="number" min="1" [(ngModel)]="tier.minGuests">
+            <span>guests, take</span>
+            <input type="number" min="0" max="90" [(ngModel)]="tier.percentOff">
+            <span>% off</span>
+            <button mat-icon-button (click)="removeTier(tier)" matTooltip="Remove">
+              <mat-icon>delete_outline</mat-icon>
+            </button>
+          </div>
+        </mat-card>
+
+        <mat-card class="section">
+          <div class="section-head">
+            <div>
+              <h3>Order rules</h3>
+              <p class="hint">How early a customer must order, and the smallest function you take.</p>
+            </div>
+          </div>
+          <div class="rules">
+            <label>
+              Food pack: order at least
+              <input type="number" min="0" [(ngModel)]="packNoticeHours"> hours before
+            </label>
+            <label>
+              Function: order at least
+              <input type="number" min="0" [(ngModel)]="functionNoticeHours"> hours before
+            </label>
+            <label>
+              Function: at least
+              <input type="number" min="1" [(ngModel)]="minFunctionGuests"> guests
+            </label>
+            <label>
+              Booking open up to
+              <input type="number" min="1" [(ngModel)]="maxDaysAhead"> days ahead
+            </label>
+          </div>
+        </mat-card>
+      </div>
+    </mat-tab>
+
+    <!-- =================================================================== Orders -->
+    <mat-tab>
+      <ng-template mat-tab-label>
+        Food orders
+        <span *ngIf="waitingCount" class="badge">{{ waitingCount }}</span>
+      </ng-template>
+
+      <div class="tab-body">
+        <div class="save-bar">
+          <span class="spacer"></span>
+          <button mat-stroked-button (click)="loadOrders()" [disabled]="ordersLoading">
+            <mat-icon>refresh</mat-icon>
+            Refresh
+          </button>
+        </div>
+
+        <div *ngIf="ordersLoading" class="loading"><mat-spinner diameter="32"></mat-spinner></div>
+        <p *ngIf="!ordersLoading && !orders.length" class="empty">No food orders yet.</p>
+
+        <mat-card *ngFor="let order of orders" class="order">
+          <div class="order-head">
+            <div>
+              <strong>{{ order.reference }}</strong>
+              <span class="status" [ngClass]="order.status.toLowerCase()">{{ order.status }}</span>
+            </div>
+            <div class="total">₹{{ order.total | number:'1.0-0' }}</div>
+          </div>
+
+          <div class="order-facts">
+            <span><mat-icon>event</mat-icon>{{ order.neededAt | date:'EEE, d MMM y, h:mm a' }}</span>
+            <span><mat-icon>groups</mat-icon>{{ order.guests }} people
+              <ng-container *ngIf="order.mode === 'FUNCTION'"> · {{ order.eventType || 'Function' }}</ng-container>
+              <ng-container *ngIf="order.mode === 'PACK'"> · Food pack</ng-container>
+            </span>
+            <span><mat-icon>person</mat-icon>{{ order.customerName || 'Customer' }}
+              <a *ngIf="order.customerPhone" [href]="'tel:' + order.customerPhone">{{ order.customerPhone }}</a>
+            </span>
+            <span>
+              <mat-icon>{{ order.deliveryType === 'HOME_DELIVERY' ? 'delivery_dining' : 'storefront' }}</mat-icon>
+              {{ order.deliveryType === 'HOME_DELIVERY' ? order.address : 'Customer will pick up' }}
+            </span>
+            <span *ngIf="order.notes"><mat-icon>sticky_note_2</mat-icon>{{ order.notes }}</span>
+          </div>
+
+          <table class="lines">
+            <tr *ngFor="let line of order.lines">
+              <td>{{ line.name }}</td>
+              <td class="right">₹{{ line.unitPrice | number:'1.0-2' }} × {{ line.quantity }}</td>
+              <td class="right">₹{{ line.lineTotal | number:'1.0-0' }}</td>
+            </tr>
+            <tr *ngIf="order.discount > 0" class="discount">
+              <td>Head-count discount ({{ order.percentOff | number:'1.0-1' }}%)</td>
+              <td></td>
+              <td class="right">− ₹{{ order.discount | number:'1.0-0' }}</td>
+            </tr>
+          </table>
+
+          <p *ngIf="order.shopNote && order.status !== 'REQUESTED'" class="shop-note">
+            Your note: {{ order.shopNote }}
+          </p>
+
+          <div class="order-actions" *ngIf="order.status === 'REQUESTED' || order.status === 'CONFIRMED'">
+            <input class="note" [(ngModel)]="notes[order.id]" maxlength="500"
+                   placeholder="Note for the customer (optional)">
+            <ng-container *ngIf="order.status === 'REQUESTED'">
+              <button mat-raised-button color="primary" [disabled]="busyOrderId === order.id"
+                      (click)="setStatus(order, 'CONFIRMED')">Confirm</button>
+              <button mat-stroked-button color="warn" [disabled]="busyOrderId === order.id"
+                      (click)="setStatus(order, 'REJECTED')">Reject</button>
+            </ng-container>
+            <ng-container *ngIf="order.status === 'CONFIRMED'">
+              <button mat-raised-button color="primary" [disabled]="busyOrderId === order.id"
+                      (click)="setStatus(order, 'COMPLETED')">Mark completed</button>
+              <button mat-stroked-button color="warn" [disabled]="busyOrderId === order.id"
+                      (click)="setStatus(order, 'CANCELLED')">Cancel order</button>
+            </ng-container>
+          </div>
+        </mat-card>
+      </div>
+    </mat-tab>
+  </mat-tab-group>
+</div>
