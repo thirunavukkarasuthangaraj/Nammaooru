@@ -1,6 +1,6 @@
 {
   "name": "shop-management-frontend",
-  "version": "1.0.824",
+  "version": "1.0.825",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
